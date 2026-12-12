@@ -5,12 +5,12 @@
  *
  *   npx prisma db seed
  */
-import "dotenv/config";
-
 import { PrismaPg } from "@prisma/adapter-pg";
 import { generateId } from "better-auth";
+import { config } from "dotenv";
 import { hashPassword } from "better-auth/crypto";
 
+import { isLocalDatabaseUrl } from "../lib/db-guard";
 import { recommendLevel } from "../lib/detector/evaluate";
 import { runEvaluation } from "../lib/detector/persist";
 import {
@@ -41,6 +41,27 @@ function wat(stamp: string): Date {
 /** "2026-08" → first instant of that month, WAT. */
 function periodStart(period: string): Date {
   return new Date(`${period}-01T00:00:00+01:00`);
+}
+
+// The seed wipes every table, so refuse anything but a local database unless the shell says otherwise.
+const shellAllowRemote = process.env.SEED_ALLOW_REMOTE;
+const dotenv = config();
+if (shellAllowRemote === undefined && dotenv.parsed?.SEED_ALLOW_REMOTE !== undefined) {
+  console.error("Refusing to seed: SEED_ALLOW_REMOTE is set in a .env file. Set it in the shell only.");
+  process.exit(1);
+}
+if (shellAllowRemote !== "1") {
+  for (const name of ["DATABASE_URL", "DIRECT_URL"] as const) {
+    const url = process.env[name];
+    if (name === "DIRECT_URL" && url === undefined) continue;
+    if (!isLocalDatabaseUrl(url ?? "")) {
+      console.error(
+        `Refusing to seed: ${name} is not a local database (localhost, 127.0.0.1 or [::1]). ` +
+          "The seed clears every table. Set SEED_ALLOW_REMOTE=1 in the shell to seed it anyway.",
+      );
+      process.exit(1);
+    }
+  }
 }
 
 const prisma = new PrismaClient({
