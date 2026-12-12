@@ -6,7 +6,7 @@ import { redirect } from "next/navigation";
 
 import { DEACTIVATED_CODE, auth } from "@/lib/auth";
 import { ROLES, isRole } from "@/lib/roles";
-import { recordFailedSignIn, signInLockout } from "@/lib/sign-in-throttle";
+import { forgetPasswordAttempt, forwardedFor, lockedMessage, startPasswordAttempt } from "@/lib/sign-in-throttle";
 import { fieldErrors, signInSchema } from "@/lib/validation";
 
 export interface SignInState {
@@ -25,16 +25,16 @@ async function openSession(email: string, password: string): Promise<SignInState
   const requestHeaders = await headers();
 
   // Repeated wrong passwords pause sign-in for that address before Better Auth is asked.
-  const lockout = await signInLockout(email);
-  if (lockout.locked) {
+  const attempt = await startPasswordAttempt(email, forwardedFor(requestHeaders));
+  if (attempt.locked) {
     return {
-      errors: {
-        form: `Too many wrong passwords for this email address. Try again in ${lockout.minutesLeft} minute${lockout.minutesLeft === 1 ? "" : "s"}, or ask your state coordinator to reset your password.`,
-      },
+      errors: { form: lockedMessage(attempt.minutesLeft, "this email address") },
       values: { email, password: "" },
     };
   }
 
+  // The attempt's failure row stays only when the password was wrong.
+  let wrongPassword = false;
   let role: string;
   try {
     const result = await auth.api.signInEmail({
@@ -45,10 +45,7 @@ async function openSession(email: string, password: string): Promise<SignInState
   } catch (error) {
     if (error instanceof APIError) {
       const deactivated = error.body?.message === DEACTIVATED_CODE;
-      if (!deactivated) {
-        const forwarded = requestHeaders.get("x-forwarded-for")?.split(",")[0]?.trim() || null;
-        await recordFailedSignIn(email, forwarded);
-      }
+      wrongPassword = !deactivated;
       return {
         errors: {
           form: deactivated
@@ -59,6 +56,8 @@ async function openSession(email: string, password: string): Promise<SignInState
       };
     }
     throw error;
+  } finally {
+    if (!wrongPassword) await forgetPasswordAttempt(attempt.attemptId);
   }
 
   redirect(isRole(role) ? ROLES[role].home : "/");

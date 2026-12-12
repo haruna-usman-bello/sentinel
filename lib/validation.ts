@@ -126,7 +126,11 @@ export type DiseaseMappingInput = z.infer<typeof diseaseMappingSchema>;
 export const changePasswordSchema = z
   .object({
     current: z.string().min(1, "Enter your current password first."),
-    next: z.string().min(8, "The new password needs at least 8 characters."),
+    // 128 is Better Auth's default maximum; longer is refused before the current password is checked.
+    next: z
+      .string()
+      .min(8, "The new password needs at least 8 characters.")
+      .max(128, "The new password can be at most 128 characters."),
     repeat: z.string().min(1, "Repeat the new password."),
   })
   .refine((v) => v.next === v.repeat, {
