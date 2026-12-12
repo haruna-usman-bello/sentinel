@@ -1,6 +1,6 @@
 # Build Plan: Sentinel
 Kind: FIX
-Status: FROZEN v1.0 — 2026-12-13
+Status: BUILDING v1.0 — 2026-12-13
 <!--
 Kind: APP (plan-build) or FIX (plan-fix).
 Status flow: DRAFT -> FROZEN vX.Y -> BUILDING vX.Y -> DONE vX.Y (PAUSED vX.Y if the user pauses).
