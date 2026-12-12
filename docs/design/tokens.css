@@ -1,0 +1,104 @@
+/* Sentinel design tokens, recorded 2026-12-12 from app/globals.css (lines 67-169). app/globals.css is the source of truth; this copy is for mockups. */
+:root {
+  --radius: 0.5rem;
+
+  /* The working surface is white; the menu rail carries the only tint. */
+  --background: #ffffff;
+  --foreground: #16211f;
+  --card: #ffffff;
+  --card-foreground: #16211f;
+  --popover: #ffffff;
+  --popover-foreground: #16211f;
+  --primary: #16211f;
+  --primary-foreground: #ffffff;
+  --secondary: #f3f6f4;
+  --secondary-foreground: #16211f;
+  --muted: #f3f6f4;
+  --muted-foreground: #4f5d58;
+  --accent: #e2eff1;
+  --accent-foreground: #1c6b7a;
+  --destructive: #a83a2b;
+  --border: #dce3df;
+  --input: #d3dbd6;
+  --ring: #1c6b7a;
+
+  --brand: #1c6b7a;
+  --brand-soft: #e2eff1;
+  --critical: #a83a2b;
+  --critical-soft: #f8e6e2;
+  --warning: #86600c;
+  --warning-soft: #faf0d9;
+  --success: #2c6a50;
+  --success-soft: #e2efe8;
+  --neutral-badge: #5d6b66;
+  --neutral-soft: #e9edeb;
+  /* Small grey text still meets 4.5:1 on white. */
+  --faint: #66746f;
+  --line-soft: #e8ede9;
+
+  /* Chart series — validated light-mode pair (CVD ΔE 17.8 deutan, chroma + contrast pass). */
+  --chart-1: #0086a0;
+  --chart-2: #c04a23;
+  --chart-3: #5d6b66;
+  --chart-4: #2c6a50;
+  --chart-5: #94690f;
+
+  --sidebar: #f1f4f2;
+  --sidebar-foreground: #4b5954;
+  --sidebar-primary: #ffffff;
+  --sidebar-primary-foreground: #16211f;
+  --sidebar-accent: #e5ebe7;
+  --sidebar-accent-foreground: #16211f;
+  --sidebar-border: #dce3df;
+  --sidebar-ring: #1c6b7a;
+}
+
+.dark {
+  --background: #111a19;
+  --foreground: #e6ece9;
+  --card: #151f1e;
+  --card-foreground: #e6ece9;
+  --popover: #151f1e;
+  --popover-foreground: #e6ece9;
+  --primary: #e6ece9;
+  --primary-foreground: #111a19;
+  --secondary: #182321;
+  --secondary-foreground: #e6ece9;
+  --muted: #182321;
+  --muted-foreground: #aab7b2;
+  --accent: #12312f;
+  --accent-foreground: #4fa3b3;
+  --destructive: #e08170;
+  --border: #293633;
+  --input: #303e3a;
+  --ring: #4fa3b3;
+
+  --brand: #4fa3b3;
+  --brand-soft: #12312f;
+  --critical: #e08170;
+  --critical-soft: #31201d;
+  --warning: #d3a53f;
+  --warning-soft: #2c2617;
+  --success: #6dbb95;
+  --success-soft: #162b23;
+  --neutral-badge: #9aa8a3;
+  --neutral-soft: #1f2c2a;
+  --faint: #8d9b96;
+  --line-soft: #1e2a28;
+
+  /* Chart series — dark mode is stepped and validated separately, never an auto-flip. */
+  --chart-1: #2a9db2;
+  --chart-2: #d66852;
+  --chart-3: #9aa8a3;
+  --chart-4: #6dbb95;
+  --chart-5: #d3a53f;
+
+  --sidebar: #0c1514;
+  --sidebar-foreground: #b4c1bc;
+  --sidebar-primary: #1a2725;
+  --sidebar-primary-foreground: #f1f5f3;
+  --sidebar-accent: #152020;
+  --sidebar-accent-foreground: #f1f5f3;
+  --sidebar-border: #233030;
+  --sidebar-ring: #4fa3b3;
+}

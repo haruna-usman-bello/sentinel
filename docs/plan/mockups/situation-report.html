@@ -1,0 +1,87 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Mockup N4: Situation report covers its month</title>
+<link rel="stylesheet" href="_mock.css">
+<style>
+  article { max-width: 760px; border: 1px solid var(--border); border-radius: 12px; background: #fff; padding: 28px 44px; font-size: 13.9px; line-height: 1.6; color: #16211f; }
+  .w390 article { padding: 20px; }
+  article header { display: flex; justify-content: space-between; gap: 20px; border-bottom: 2px solid #16211f; padding-bottom: 13px; margin-bottom: 20px; }
+  article h2 { font-size: 15px; margin: 18px 0 6px; }
+  table { width: 100%; border-collapse: collapse; font-size: 12.6px; }
+  th { text-align: left; font-weight: 500; color: #5d6b66; background: #f0f3f1; border-bottom: 1px solid #c9d3ce; padding: 6px 8px; }
+  td { border-bottom: 1px solid #e4eae7; padding: 6px 8px; }
+  .small { font-size: 12.8px; color: #5d6b66; }
+</style>
+</head>
+<body>
+<div class="bar">
+  <b>N4 · Situation report (state and national)</b>
+  <button data-v="now">Now</button><button data-v="new" aria-pressed="true">Proposed</button>
+  <span style="width:12px"></span>
+  <button data-w="w390">390px</button><button data-w="w1280" aria-pressed="true">1280px</button>
+</div>
+<p class="note">Dashed outline = what changes. The monthly report counts the chosen month only: flags raised for that month, plus flags from earlier months that are still open, named as such. Its layout, print styling and CSV stay as they are. The CSV holds the same rows the report counts.</p>
+
+<div class="frame w1280" id="frame">
+  <nav class="rail"><div>Overview</div><div>Map</div><div>Flags</div><div>Reporting</div><div class="on">Situation report</div></nav>
+  <main>
+    <header class="page"><h1>Situation report</h1><span><span class="period">September 2026 ▾</span> <button class="btn primary">Export ▾</button></span></header>
+    <div class="body">
+      <article>
+        <header>
+          <div><b>Nigeria Centre for Disease Control</b><div class="small">Integrated Disease Surveillance and Response — monthly situation report</div></div>
+          <div class="small" style="text-align:right">SEPTEMBER 2026<br>KADUNA STATE<br>ISSUED 12 DEC 2026<br>REF IDSR/202609/KD</div>
+        </header>
+
+        <h2>1. Summary</h2>
+        <p class="v-now">214 signals have been raised in Kaduna State up to the end of September 2026, of which 13 remain open and 9 have been confirmed as outbreaks. 61 facilities failed to submit an expected report and have been followed up as a reporting-completeness concern.</p>
+        <p class="v-new changed">18 signals were raised in Kaduna State for September 2026, and 9 of them remain open. 4 more flags from earlier months are still open. 2 outbreaks were confirmed this month, and 1 earlier outbreak is still open. 7 facilities did not submit an expected report for September 2026.</p>
+
+        <h2>2. Signals by disease</h2>
+        <div style="overflow-x:auto"><table>
+          <thead><tr><th>Disease</th><th>Signals</th><th>Confirmed</th><th>Non-reporting</th><th>Cases reported</th></tr></thead>
+          <tbody class="v-now"><tr><td><b>Measles</b></td><td>171</td><td>7</td><td>48</td><td>2,904</td></tr><tr><td><b>Cholera</b></td><td>43</td><td>2</td><td>13</td><td>611</td></tr></tbody>
+          <tbody class="v-new changed"><tr><td><b>Measles</b></td><td>14</td><td>2</td><td>5</td><td>236</td></tr><tr><td><b>Cholera</b></td><td>4</td><td>—</td><td>2</td><td>41</td></tr></tbody>
+        </table></div>
+        <p class="small v-new changed">Signals raised for September 2026. Flags from earlier months that are still open are listed under 3.</p>
+
+        <h2>3. <span class="v-now">Confirmed outbreaks</span><span class="v-new changed">Outbreaks and open flags carried forward</span></h2>
+        <div style="overflow-x:auto"><table>
+          <thead><tr><th>Facility</th><th>LGA</th><th>Disease</th><th>Month</th><th>Cases</th><th>Status</th></tr></thead>
+          <tbody class="v-now">
+            <tr><td>Ikara PHC</td><td>Ikara</td><td>Measles</td><td>2026-07</td><td>31</td><td>Closed 2026-08-20</td></tr>
+            <tr><td>Zonkwa CHC</td><td>Zangon Kataf</td><td>Cholera</td><td>2026-05</td><td>12</td><td>Closed 2026-06-02</td></tr>
+            <tr><td colspan="6" class="small">… 7 more, back to January</td></tr>
+          </tbody>
+          <tbody class="v-new changed">
+            <tr><td>Tudun Wada PHC</td><td>Zaria</td><td>Measles</td><td>2026-09</td><td>27</td><td>Confirmed, open</td></tr>
+            <tr><td>Kafanchan PHC</td><td>Jema'a</td><td>Measles</td><td>2026-09</td><td>19</td><td>Confirmed, open</td></tr>
+            <tr><td>Ikara PHC</td><td>Ikara</td><td>Measles</td><td>2026-07</td><td>31</td><td>Confirmed, open (from July)</td></tr>
+            <tr><td>Sabon Gari Clinic</td><td>Sabon Gari</td><td>Measles</td><td>2026-08</td><td>22</td><td>Under investigation (from August)</td></tr>
+          </tbody>
+        </table></div>
+
+        <h2>4. Method</h2>
+        <p>Unchanged in this fix (its wording is a Later item, N29).</p>
+      </article>
+    </div>
+  </main>
+</div>
+<script>
+  const q = (s) => document.querySelectorAll(s);
+  function view(v) {
+    q("[data-v]").forEach((b) => b.setAttribute("aria-pressed", b.dataset.v === v));
+    q(".v-now").forEach((e) => (e.hidden = v !== "now"));
+    q(".v-new").forEach((e) => (e.hidden = v !== "new"));
+  }
+  q("[data-v]").forEach((b) => (b.onclick = () => view(b.dataset.v)));
+  q("[data-w]").forEach((b) => (b.onclick = () => {
+    q("[data-w]").forEach((x) => x.setAttribute("aria-pressed", x === b));
+    document.getElementById("frame").className = "frame " + b.dataset.w;
+  }));
+  view("new");
+</script>
+</body>
+</html>
