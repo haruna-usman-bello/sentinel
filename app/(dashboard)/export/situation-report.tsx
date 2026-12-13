@@ -1,7 +1,6 @@
 "use client";
 
 import { ChevronDown, Download, Printer } from "lucide-react";
-import { useMemo } from "react";
 import { toast } from "sonner";
 
 import { useDashboard } from "@/components/dashboard/dashboard-provider";
@@ -14,17 +13,21 @@ import {
   DropdownMenuItem,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
-import { formatStamp, isOpen, monthLong, toCsv } from "@/lib/domain";
+import { formatStamp, isOpen, monthLong, reportSummary, STATUS_LABEL, toCsv } from "@/lib/domain";
 import { stateCode } from "@/lib/geography";
 import type { ConfirmedOutbreak } from "@/lib/queries/flags";
 import type { Flag } from "@/lib/types";
 
 export function SituationReport({
   flags: scopedFlags,
+  carried,
   outbreaks,
 }: {
+  /** The flags raised for the period. */
   flags: Flag[];
-  /** Every confirmed outbreak up to the period, including those since closed. */
+  /** Flags from earlier months that are still open. */
+  carried: Flag[];
+  /** Outbreaks confirmed for the period (closed or not), and earlier ones still open. */
   outbreaks: ConfirmedOutbreak[];
 }) {
   const { role, scope, user, period } = useDashboard();
@@ -36,25 +39,29 @@ export function SituationReport({
       : `${scope.state} State`;
   const reference = `IDSR/${period.replace("-", "")}/${role.key === "national" ? "NAT" : stateCode(scope.state ?? "")}`;
 
-  const csv = useMemo(
-    () =>
-      toCsv([
-        ["type", "facility", "lga", "state", "disease", "period", "case_count", "z_score", "threshold_k", "status"],
-        ...scopedFlags.map((f) => [
-          f.type,
-          f.facilityName,
-          f.lga,
-          f.state,
-          f.disease,
-          f.period,
-          f.cases ?? "",
-          f.z ? f.z.toFixed(2) : "",
-          f.k ? f.k.toFixed(1) : "",
-          f.status,
-        ]),
-      ]),
-    [scopedFlags],
-  );
+  const month = monthLong(period);
+  // "July" within the report's year, "December 2025" across it.
+  const fromMonth = (p: string) =>
+    p.slice(0, 4) === period.slice(0, 4) ? monthLong(p).split(" ")[0] : monthLong(p);
+  const earlierOutbreaks = outbreaks.filter((o) => o.flag.period !== period);
+  // The month's outbreaks are already among its flags, so only earlier ones are added.
+  const csvFlags = [...scopedFlags, ...carried, ...earlierOutbreaks.map((o) => o.flag)];
+
+  const csv = toCsv([
+    ["type", "facility", "lga", "state", "disease", "period", "case_count", "z_score", "threshold_k", "status"],
+    ...csvFlags.map((f) => [
+      f.type,
+      f.facilityName,
+      f.lga,
+      f.state,
+      f.disease,
+      f.period,
+      f.cases ?? "",
+      f.z ? f.z.toFixed(2) : "",
+      f.k ? f.k.toFixed(1) : "",
+      f.status,
+    ]),
+  ]);
 
   const confirmedIds = new Set(outbreaks.map((o) => o.flag.id));
   const byDisease = new Map<
@@ -75,7 +82,25 @@ export function SituationReport({
     byDisease.set(flag.disease, row);
   }
 
-  const confirmed = outbreaks;
+  const monthOutbreaks = outbreaks.length - earlierOutbreaks.length;
+  const plural = (count: number, one: string, many: string) =>
+    `${count} ${count === 1 ? one : many}`;
+  // Section 3: the month's outbreaks, then earlier open outbreaks and flags, each named by its month.
+  const section3 = [
+    ...outbreaks.map(({ flag, closedOn }) => ({
+      flag,
+      status:
+        flag.period !== period
+          ? `Confirmed, open (from ${fromMonth(flag.period)})`
+          : closedOn
+            ? `Closed ${closedOn}`
+            : "Confirmed, open",
+    })),
+    ...carried.map((flag) => ({
+      flag,
+      status: `${STATUS_LABEL[flag.status]} (from ${fromMonth(flag.period)})`,
+    })),
+  ];
   const openCount = scopedFlags.filter(isOpen).length;
   // A facility silent for two diseases is still one facility that failed to report.
   const silentCount = new Set(
@@ -141,23 +166,27 @@ export function SituationReport({
             </div>
           </header>
 
-          <h3 className="mb-[6px] text-[0.95rem] font-semibold text-[#16211f]">
+          <h2 className="mb-[6px] text-[0.95rem] font-semibold text-[#16211f]">
             1. Summary
-          </h3>
+          </h2>
           <p className="m-0 mb-[10px]">
-            {scopedFlags.length} signal{scopedFlags.length === 1 ? " has" : "s have"} been
-            raised in {area} up to the end of {monthLong(period)}, of which {openCount}{" "}
-            {openCount === 1 ? "remains" : "remain"} open and {confirmed.length}{" "}
-            {confirmed.length === 1 ? "has" : "have"} been confirmed as{" "}
-            {confirmed.length === 1 ? "an outbreak" : "outbreaks"}. {silentCount}{" "}
-            {silentCount === 1 ? "facility" : "facilities"} failed to submit an expected
-            report and {silentCount === 1 ? "has" : "have"} been followed up as a
-            reporting-completeness concern.
+            {reportSummary(
+              {
+                signals: scopedFlags.length,
+                open: openCount,
+                carried: carried.length,
+                monthOutbreaks,
+                earlierOutbreaks: earlierOutbreaks.length,
+                silent: silentCount,
+              },
+              area,
+              month,
+            )}
           </p>
 
-          <h3 className="mt-[18px] mb-[6px] text-[0.95rem] font-semibold text-[#16211f]">
+          <h2 className="mt-[18px] mb-[6px] text-[0.95rem] font-semibold text-[#16211f]">
             2. Signals by disease
-          </h3>
+          </h2>
           <div className="overflow-x-auto"><table className="my-2 w-full border-collapse text-[0.79rem]">
             <thead>
               <tr>
@@ -193,11 +222,15 @@ export function SituationReport({
               ))}
             </tbody>
           </table></div>
+          <p className="m-0 text-[0.8rem] text-[#5d6b66]">
+            Signals raised for {month}. Flags from earlier months that are still open are
+            listed under 3.
+          </p>
 
-          <h3 className="mt-[18px] mb-[6px] text-[0.95rem] font-semibold text-[#16211f]">
-            3. Confirmed outbreaks
-          </h3>
-          {confirmed.length ? (
+          <h2 className="mt-[18px] mb-[6px] text-[0.95rem] font-semibold text-[#16211f]">
+            3. Outbreaks and open flags carried forward
+          </h2>
+          {section3.length ? (
             <div className="overflow-x-auto"><table className="my-2 w-full border-collapse text-[0.79rem]">
               <thead>
                 <tr>
@@ -212,7 +245,7 @@ export function SituationReport({
                 </tr>
               </thead>
               <tbody>
-                {confirmed.map(({ flag, closedOn }) => (
+                {section3.map(({ flag, status }) => (
                   <tr key={flag.id}>
                     <td className="border-b border-[#e4eae7] px-2 py-[6px]">
                       {flag.facilityName}
@@ -228,7 +261,7 @@ export function SituationReport({
                       {flag.cases ?? "—"}
                     </td>
                     <td className="border-b border-[#e4eae7] px-2 py-[6px]">
-                      {closedOn ? `Closed ${closedOn}` : "Open"}
+                      {status}
                     </td>
                   </tr>
                 ))}
@@ -236,13 +269,14 @@ export function SituationReport({
             </table></div>
           ) : (
             <p className="m-0">
-              No outbreak has been confirmed in {area} up to this reporting period.
+              No outbreak was confirmed in {area} for {month}, and no earlier outbreak or
+              flag is still open.
             </p>
           )}
 
-          <h3 className="mt-[18px] mb-[6px] text-[0.95rem] font-semibold text-[#16211f]">
+          <h2 className="mt-[18px] mb-[6px] text-[0.95rem] font-semibold text-[#16211f]">
             4. Method
-          </h3>
+          </h2>
           <p className="m-0">
             Signals are raised by a moving-average / z-score detector over a six-month
             baseline, at a per-disease threshold k. Reporting-completeness flags are
@@ -263,7 +297,7 @@ export function SituationReport({
         <Disclosure
           className="no-print max-w-[760px]"
           title="The data behind it"
-          note={`situation-report-${period}.csv, ${scopedFlags.length} ${scopedFlags.length === 1 ? "row" : "rows"}`}
+          note={`situation-report-${period}.csv, ${plural(csvFlags.length, "row", "rows")}`}
         >
           <div className="flex flex-col gap-3">
             <pre className="bg-secondary m-0 max-h-80 overflow-auto rounded-lg p-3.5 font-mono text-[0.78rem] leading-[1.7]">

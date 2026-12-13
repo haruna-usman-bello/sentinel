@@ -12,6 +12,8 @@ import {
   movingAverage,
   paginate,
   recipientsFor,
+  reportFlags,
+  reportSummary,
   scopedNotifications,
   shortDate,
   signalLine,
@@ -283,6 +285,90 @@ describe("signalLine", () => {
   it("says a silence as a missing report", () => {
     expect(signalLine({ type: "non_reporting", period: "2026-08" })).toBe(
       "No report received for Aug 2026, though it had been reporting regularly.",
+    );
+  });
+});
+
+describe("reportFlags", () => {
+  const flag = (id: string, period: string, status: Flag["status"]): Flag => ({ ...zariaFlag, id, period, status });
+  const sept = [
+    flag("s1", "2026-09", "pending"),
+    flag("s2", "2026-09", "false_alarm"),
+    flag("s3", "2026-09", "confirmed"),
+    flag("s4", "2026-09", "closed"),
+  ];
+  const earlier = [
+    flag("a1", "2026-08", "investigating"),
+    flag("a2", "2026-08", "closed"),
+    flag("j1", "2026-07", "false_alarm"),
+    flag("j2", "2026-07", "pending"),
+  ];
+  const outbreaks = [
+    { flag: sept[2], closedOn: null },
+    { flag: sept[3], closedOn: "2026-10-02" },
+    { flag: flag("j3", "2026-07", "confirmed"), closedOn: null },
+    { flag: flag("m1", "2026-05", "closed"), closedOn: "2026-06-02" },
+  ];
+  const report = reportFlags([...sept, ...earlier], outbreaks, "2026-09");
+
+  it("keeps all of the month's own flags", () => {
+    expect(report.flags.map((f) => f.id)).toEqual(["s1", "s2", "s3", "s4"]);
+  });
+
+  it("leaves out closed flags from earlier months", () => {
+    const ids = [...report.carried, ...report.outbreaks.map((o) => o.flag)].map((f) => f.id);
+    expect(ids).not.toContain("a2");
+    expect(ids).not.toContain("j1");
+    expect(ids).not.toContain("m1");
+  });
+
+  it("carries forward earlier open flags and open outbreaks", () => {
+    expect(report.carried.map((f) => f.id)).toEqual(["a1", "j2"]);
+    expect(report.outbreaks.map((o) => o.flag.id)).toContain("j3");
+  });
+
+  it("still counts an outbreak confirmed for the month and already closed", () => {
+    expect(report.outbreaks.map((o) => o.flag.id)).toEqual(["s3", "s4", "j3"]);
+  });
+
+  it("an empty month has no flags of its own but still carries earlier open ones", () => {
+    const empty = reportFlags(earlier, outbreaks, "2026-10");
+    expect(empty.flags).toEqual([]);
+    expect(empty.carried.map((f) => f.id)).toEqual(["a1", "j2"]);
+    expect(empty.outbreaks.map((o) => o.flag.id)).toEqual(["s3", "j3"]);
+  });
+});
+
+describe("reportSummary", () => {
+  const none = { signals: 0, open: 0, carried: 0, monthOutbreaks: 0, earlierOutbreaks: 0, silent: 0 };
+  const say = (counts: Partial<typeof none>) => reportSummary({ ...none, ...counts }, "Kaduna State", "September 2026");
+
+  it("says each clause plainly at zero", () => {
+    expect(say({})).toBe(
+      "No signal was raised in Kaduna State for September 2026. " +
+        "No outbreak was confirmed this month, and no earlier outbreak is still open. " +
+        "No facility was flagged for a missing report for September 2026.",
+    );
+    expect(say({ signals: 3 })).toContain("3 signals were raised in Kaduna State for September 2026, and none is still open.");
+  });
+
+  it("says each clause in the singular at one", () => {
+    expect(say({ signals: 1, open: 1, carried: 1, monthOutbreaks: 1, earlierOutbreaks: 1, silent: 1 })).toBe(
+      "1 signal was raised in Kaduna State for September 2026, and it is still open. " +
+        "1 more flag from earlier months is still open. " +
+        "1 outbreak was confirmed this month, and 1 earlier outbreak is still open. " +
+        "1 facility did not submit an expected report for September 2026.",
+    );
+    expect(say({ signals: 1 })).toContain("1 signal was raised in Kaduna State for September 2026, and it is no longer open.");
+    expect(say({ signals: 5, open: 1 })).toContain("and 1 of them remains open.");
+  });
+
+  it("matches the mockup wording for many", () => {
+    expect(say({ signals: 18, open: 9, carried: 4, monthOutbreaks: 2, earlierOutbreaks: 3, silent: 7 })).toBe(
+      "18 signals were raised in Kaduna State for September 2026, and 9 of them remain open. " +
+        "4 more flags from earlier months are still open. " +
+        "2 outbreaks were confirmed this month, and 3 earlier outbreaks are still open. " +
+        "7 facilities did not submit an expected report for September 2026.",
     );
   });
 });

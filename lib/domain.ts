@@ -113,6 +113,59 @@ export function isOpen(flag: Flag): boolean {
   return flag.status === "pending" || flag.status === "investigating";
 }
 
+/**
+ * What the monthly situation report covers: the flags raised for `period`,
+ * earlier flags still open (carried forward), and the outbreaks confirmed for
+ * the month plus earlier ones still open. `flags` and `outbreaks` may reach back
+ * before `period`; nothing after it is expected.
+ */
+export function reportFlags<O extends { flag: Flag; closedOn: string | null }>(
+  flags: Flag[],
+  outbreaks: O[],
+  period: string,
+): { flags: Flag[]; carried: Flag[]; outbreaks: O[] } {
+  return {
+    flags: flags.filter((f) => f.period === period),
+    carried: flags.filter((f) => f.period < period && isOpen(f)),
+    // isOpen leaves out confirmed flags, so an open outbreak is confirmed and never closed.
+    outbreaks: outbreaks.filter(
+      (o) => o.flag.period === period || (o.flag.status === "confirmed" && !o.closedOn),
+    ),
+  };
+}
+
+/** The situation report's summary paragraph, worded for zero, one and many. */
+export function reportSummary(
+  c: { signals: number; open: number; carried: number; monthOutbreaks: number; earlierOutbreaks: number; silent: number },
+  area: string,
+  month: string,
+): string {
+  const open =
+    c.signals === 1 ? (c.open ? "it is still open" : "it is no longer open")
+    : c.open === 0 ? "none is still open"
+    : `${c.open} of them ${c.open === 1 ? "remains" : "remain"} open`;
+  const signals =
+    c.signals === 0
+      ? `No signal was raised in ${area} for ${month}.`
+      : `${c.signals} ${c.signals === 1 ? "signal was" : "signals were"} raised in ${area} for ${month}, and ${open}.`;
+  const carried =
+    c.carried === 0 ? null
+    : `${c.carried} more ${c.carried === 1 ? "flag" : "flags"} from earlier months ${c.carried === 1 ? "is" : "are"} still open.`;
+  const confirmed =
+    c.monthOutbreaks === 0 ? "No outbreak was confirmed"
+    : `${c.monthOutbreaks} ${c.monthOutbreaks === 1 ? "outbreak was" : "outbreaks were"} confirmed`;
+  const earlier =
+    c.earlierOutbreaks === 0 ? "no earlier outbreak is"
+    : `${c.earlierOutbreaks} earlier ${c.earlierOutbreaks === 1 ? "outbreak is" : "outbreaks are"}`;
+  const silent =
+    c.silent === 0
+      ? `No facility was flagged for a missing report for ${month}.`
+      : `${c.silent} ${c.silent === 1 ? "facility" : "facilities"} did not submit an expected report for ${month}.`;
+  return [signals, carried, `${confirmed} this month, and ${earlier} still open.`, silent]
+    .filter(Boolean)
+    .join(" ");
+}
+
 export function inScope(flag: Flag, scope: Scope): boolean {
   if (scope.none) return false;
   if (scope.state && flag.state !== scope.state) return false;

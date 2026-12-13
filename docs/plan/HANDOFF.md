@@ -33,6 +33,10 @@ Updated 2026-12-13, after F3.
 - Next: F12 (the ingest reporting query filters to linked diseases), then F13. Both touch lib/dhis2/ingest.ts and ingest.db.test.ts, so build them one after the other.
 - IDEAS-LATER now holds 5 rows, all raised by checks during the build.
 
+## Update 2026-12-13, after F14
+- F1 to F14 are committed (last: 9e0136d F14). Everything left changes screens or code: F15 to F20 are screen items built to the approved mockups in docs/plan/mockups/, then F21 (dead code) and F22 (full check and walk).
+- Screen items need a browser check at 390px and 1280px. Start `npm run dev` on port 3000 (dap-cms sometimes holds 3001; leave it alone) and stop the server after each item.
+
 ## Notes for later items
 - F5 changes the counting window in `signInLockout` (lib/sign-in-throttle.ts). It now runs inside `startPasswordAttempt` under the advisory lock, and its signature takes a transaction client.
 - Plan line "F1's guard is what lets F2 run `migrate reset` safely" (What later items need) is stale. F2 uses `migrate deploy` plus `db seed`, as its own Fix approach says.
