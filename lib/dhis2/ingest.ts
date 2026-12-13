@@ -120,9 +120,13 @@ export async function runIngestion(options: {
     });
   }
 
-  // Pairs expected to report: anything that has reported before.
+  // Pairs expected to report: anything that has reported before, for a
+  // disease still linked to DHIS2 (an unlinked one is not asked for).
   const reporting = await prisma.caseReport.findMany({
-    where: { facilityId: { in: facilities.map((f) => f.id) } },
+    where: {
+      facilityId: { in: facilities.map((f) => f.id) },
+      diseaseId: { in: diseases.map((d) => d.id) },
+    },
     distinct: ["facilityId", "diseaseId"],
     select: { facilityId: true, diseaseId: true },
   });

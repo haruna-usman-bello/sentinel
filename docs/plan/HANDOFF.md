@@ -28,6 +28,11 @@ Updated 2026-12-13, after F3.
 - F9 (small hardening: cron secret, month range, env Zod with https, CSV cells) is being built, uncommitted.
 - To resume in a fresh session: read this file and BUILD-PLAN.md, check `git status`, and finish F9's checks if its files are in the working tree. Otherwise rebuild F9 from its Fix approach. Then continue with F10.
 
+## Update 2026-12-13, after F11
+- F1 to F11 are committed (last: 809b2ca F11).
+- Next: F12 (the ingest reporting query filters to linked diseases), then F13. Both touch lib/dhis2/ingest.ts and ingest.db.test.ts, so build them one after the other.
+- IDEAS-LATER now holds 5 rows, all raised by checks during the build.
+
 ## Notes for later items
 - F5 changes the counting window in `signInLockout` (lib/sign-in-throttle.ts). It now runs inside `startPasswordAttempt` under the advisory lock, and its signature takes a transaction client.
 - Plan line "F1's guard is what lets F2 run `migrate reset` safely" (What later items need) is stale. F2 uses `migrate deploy` plus `db seed`, as its own Fix approach says.

@@ -176,6 +176,30 @@ describe("a monthly cycle", () => {
     }
   });
 
+  it("does not expect a report for a disease no longer linked to DHIS2", async () => {
+    const period = await freshPeriod();
+    const since = new Date();
+    await mapToDhis2();
+    // Measles has past reports at these facilities, but is now unlinked.
+    await prisma.disease.update({ where: { name: "Measles" }, data: { dhis2DataElement: null } });
+    const dhis2Period = period.replace("-", "");
+
+    try {
+      await runIngestion({
+        period,
+        transport: fixtureTransport([
+          { orgUnit: "OU_F01", dataElement: "DE_CHOL", period: dhis2Period, value: "9" },
+        ]),
+      });
+
+      const measles = { period, disease: { name: "Measles" } };
+      expect(await prisma.caseReport.count({ where: measles })).toBe(0);
+      expect(await prisma.flag.count({ where: measles })).toBe(0);
+    } finally {
+      await cleanup(since, period); // unmaps every facility and disease, as the seed left them
+    }
+  });
+
   it("adds up a month DHIS2 splits by age or sex", async () => {
     const period = await freshPeriod();
     const since = new Date();
