@@ -20,12 +20,13 @@ function toEntry(r: Prisma.ActivityLogGetPayload<object>): ActivityEntry {
 
 /**
  * The system log a role may read: everything for the administrator and
- * national, and for a state coordinator what happened in their state plus
- * system-wide events. Null for a role with no log.
+ * national, and for a state coordinator only what happened in their state
+ * (stateless rows, such as other people's sign-ins, are not theirs to see).
+ * Null for a role with no log.
  */
 export function activityScope(scope: Scope, role: Role): Prisma.ActivityLogWhereInput | null {
   if (role === "sysadmin" || role === "national") return {};
-  if (role === "state" && scope.state) return { OR: [{ stateName: scope.state }, { stateName: null }] };
+  if (role === "state" && scope.state) return { stateName: scope.state };
   return null;
 }
 
