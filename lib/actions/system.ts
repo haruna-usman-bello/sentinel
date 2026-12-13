@@ -13,8 +13,9 @@ import { alertLevelSchema, fieldErrors } from "@/lib/validation";
 import { SESSION_EXPIRED, type ActionResult } from "./shared";
 
 /**
- * Pulls the current month from DHIS2 (or, without a live instance, skips the
- * pull) and re-runs detection, then reports what happened. Available to the
+ * Pulls the month just ended from DHIS2 and runs detection on it; without a
+ * live instance, skips the pull and re-runs detection on the newest month
+ * held. Then reports what happened. Available to the
  * coordinators, who are waiting on the result, and to the administrator; the
  * run itself is recorded under the requester's name.
  */

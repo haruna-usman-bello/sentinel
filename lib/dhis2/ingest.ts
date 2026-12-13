@@ -3,6 +3,7 @@ import "server-only";
 import { dispatchPending } from "@/lib/alerts/dispatch";
 import { fromDhis2Period, toDhis2Period } from "@/lib/detector/core";
 import { runDetection, type DetectionSummary } from "@/lib/detector/run";
+import { monthJustEnded } from "@/lib/domain";
 import type { IngestStatus } from "@/lib/generated/prisma/client";
 import { prisma } from "@/lib/prisma";
 
@@ -39,8 +40,9 @@ export async function runIngestion(options: {
   transport?: Dhis2Transport;
 } = {}): Promise<IngestSummary> {
   const started = Date.now();
-  const period = options.period ?? (await latestPeriod());
   const transport = options.transport ?? (dhis2Configured() ? liveTransport() : null);
+  // A live pull takes the month just ended; without one, re-run on the newest month held.
+  const period = options.period ?? (transport ? monthJustEnded() : await latestPeriod());
 
   if (!transport) {
     const records = await prisma.caseReport.count({ where: { period } });

@@ -35,9 +35,9 @@ async function handle(request: Request): Promise<Response> {
     return Response.json({ error: "Unauthorized" }, { status: 401 });
   }
 
-  // The schedule runs on the 5th, for the month that has just ended.
-  // Ingestion's own default, the newest month already held, would pull that
-  // same month every time and never move on to a new one.
+  // The schedule runs on the 5th, for the month that has just ended. The
+  // period is named here so the job also checks it and can be re-run for an
+  // earlier month with ?period=.
   const period = new URL(request.url).searchParams.get("period") ?? monthJustEnded();
   if (!/^\d{4}-(0[1-9]|1[0-2])$/.test(period)) {
     return Response.json({ error: "period must be YYYY-MM" }, { status: 400 });

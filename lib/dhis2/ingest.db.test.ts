@@ -1,8 +1,9 @@
 import { afterAll, describe, expect, it, vi } from "vitest";
 
 import { runIngestion } from "@/lib/dhis2/ingest";
-import { fixtureTransport, type DataValue } from "@/lib/dhis2/client";
+import { fixtureTransport, type DataValue, type Dhis2Transport } from "@/lib/dhis2/client";
 import { runDetection } from "@/lib/detector/run";
+import { monthJustEnded } from "@/lib/domain";
 import { prisma } from "@/lib/prisma";
 
 /**
@@ -372,6 +373,57 @@ describe("a monthly cycle", () => {
       vi.unstubAllEnvs();
       vi.unstubAllGlobals();
       await cleanup(since, period);
+    }
+  });
+
+  it("pulls the month just ended when DHIS2 is connected and no month is named", async () => {
+    const since = new Date();
+    await mapToDhis2();
+    // The pull fails after the period is asked for, so nothing is written for that month.
+    const fetchDataValueSet = vi.fn<Dhis2Transport["fetchDataValueSet"]>(async () => {
+      throw new Error("connect ETIMEDOUT");
+    });
+
+    try {
+      const run = await runIngestion({
+        transport: {
+          ...fixtureTransport([]),
+          fetchDataValueSet,
+        },
+      });
+
+      expect(run.period).toBe(monthJustEnded());
+      expect(fetchDataValueSet).toHaveBeenCalledOnce();
+      expect(fetchDataValueSet.mock.calls[0][0].period).toBe(monthJustEnded().replace("-", ""));
+    } finally {
+      await cleanup(since, monthJustEnded());
+    }
+  });
+
+  it("re-runs detection on the newest month held when DHIS2 is not connected", async () => {
+    const since = new Date();
+    vi.stubEnv("DHIS2_BASE_URL", "");
+    const newest = await prisma.caseReport.findFirstOrThrow({
+      orderBy: { period: "desc" },
+      select: { period: true },
+    });
+
+    try {
+      const run = await runIngestion();
+
+      expect(run.period).toBe(newest.period);
+      expect(run.status).toBe("warn");
+      expect(run.detection).not.toBeNull();
+      const logged = await prisma.ingestRun.findFirstOrThrow({ orderBy: { at: "desc" } });
+      expect(logged.note).toContain(`already held for ${newest.period}`);
+    } finally {
+      vi.unstubAllEnvs();
+      // Only what this run raised: the seed's own flags for that month stay.
+      await prisma.flagLog.deleteMany({ where: { flag: { raisedAt: { gte: since } } } });
+      await prisma.flag.deleteMany({ where: { raisedAt: { gte: since } } });
+      await prisma.notification.deleteMany({ where: { at: { gte: since } } });
+      await prisma.activityLog.deleteMany({ where: { at: { gte: since } } });
+      await prisma.ingestRun.deleteMany({ where: { at: { gte: since } } });
     }
   });
 });
