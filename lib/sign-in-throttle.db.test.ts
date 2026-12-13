@@ -1,6 +1,8 @@
+import { generateId } from "better-auth";
+import { hashPassword } from "better-auth/crypto";
 import { afterAll, beforeEach, describe, expect, it, vi } from "vitest";
 
-import { changePasswordAction, updateOwnPhoneAction } from "@/lib/actions/accounts";
+import { changePasswordAction, resetAccountPasswordAction, updateOwnPhoneAction } from "@/lib/actions/accounts";
 import { auth } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
 import { signInAction } from "@/lib/session-actions";
@@ -37,14 +39,21 @@ const locked = "officer.kudan@example.org";
 const phoneChanger = "supervisor.giwa@example.org";
 const passwordChanger = "supervisor.sabongari@example.org";
 const longPassword = "state.borno@example.org";
+/** A Kaduna officer made here, so resetting its password leaves the seeded accounts alone. */
+const resetOfficer = `officer.reset-${Date.now()}@example.org`;
+/** A Kaduna officer made here, so changing its own password leaves the seeded accounts alone. */
+const changeOfficer = `officer.change-${Date.now()}@example.org`;
 
 afterAll(async () => {
   await prisma.activityLog.deleteMany({
     where: {
       action: "Sign-in failed",
-      actorName: { in: [stranger, officer, parallel, succeeds, deactivated, locked, phoneChanger, passwordChanger, longPassword] },
+      actorName: { in: [stranger, officer, parallel, succeeds, deactivated, locked, phoneChanger, passwordChanger, longPassword, resetOfficer, changeOfficer] },
     },
   });
+  await prisma.activityLog.deleteMany({ where: { action: "Password reset issued", detail: { startsWith: "Kaduna Reset Officer" } } });
+  await prisma.activityLog.deleteMany({ where: { actorName: "Kaduna Change Officer" } });
+  await prisma.user.deleteMany({ where: { email: { in: [resetOfficer, changeOfficer] } } });
 });
 
 beforeEach(() => {
@@ -162,6 +171,69 @@ describe("sign-in form lockout", () => {
       expect("errors" in refused && refused.errors?.form).toMatch(/^Too many wrong passwords/);
     }
     expect(await failures(locked)).toBe(MAX_FAILED_SIGN_INS);
+  });
+});
+
+describe("an administrator's password reset", () => {
+  it("lifts the lock, and failures after the reset lock the address again", async () => {
+    const id = generateId();
+    await prisma.user.create({
+      data: {
+        id,
+        name: "Kaduna Reset Officer",
+        email: resetOfficer,
+        emailVerified: true,
+        role: "officer",
+        stateName: "Kaduna",
+        lgaName: "Zaria",
+        accounts: { create: { providerId: "credential", accountId: id, password: await hashPassword(SEED_PASSWORD) } },
+      },
+    });
+    for (let i = 0; i < MAX_FAILED_SIGN_INS; i++) await signIn(resetOfficer, WRONG);
+    expect((await signInLockout(resetOfficer)).locked).toBe(true);
+
+    await signInAs("state.kaduna@example.org");
+    const reset = await resetAccountPasswordAction(id);
+    expect(reset.ok).toBe(true);
+    signedIn.user = null;
+    request.headers = new Headers({ "x-forwarded-for": "203.0.113.9" });
+
+    expect(await signInLockout(resetOfficer)).toEqual({ locked: false });
+    expect(await signIn(resetOfficer, reset.temporaryPassword!)).toEqual({ redirectedTo: "/worklist" });
+
+    for (let i = 0; i < MAX_FAILED_SIGN_INS; i++) await signIn(resetOfficer, WRONG);
+    const relocked = await signIn(resetOfficer, reset.temporaryPassword!);
+    expect("errors" in relocked && relocked.errors?.form).toMatch(/^Too many wrong passwords/);
+  });
+});
+
+describe("a self-service password change", () => {
+  it("moves the credential's updatedAt, so earlier failures stop counting", async () => {
+    const id = generateId();
+    await prisma.user.create({
+      data: {
+        id,
+        name: "Kaduna Change Officer",
+        email: changeOfficer,
+        emailVerified: true,
+        role: "officer",
+        stateName: "Kaduna",
+        lgaName: "Zaria",
+        accounts: { create: { providerId: "credential", accountId: id, password: await hashPassword(SEED_PASSWORD) } },
+      },
+    });
+    const updatedAt = () => prisma.account.findFirstOrThrow({ where: { userId: id, providerId: "credential" } }).then((a) => a.updatedAt);
+    const before = await updatedAt();
+
+    // One short of the lock; the next failure would lock if these still counted.
+    for (let i = 0; i < MAX_FAILED_SIGN_INS - 1; i++) await recordFailedSignIn(changeOfficer, null);
+    await signInAs(changeOfficer);
+    const changed = await changePasswordAction({ current: SEED_PASSWORD, next: "a-new-password-1", repeat: "a-new-password-1" });
+    expect(changed.ok).toBe(true);
+    expect((await updatedAt()).getTime()).toBeGreaterThan(before.getTime());
+
+    await recordFailedSignIn(changeOfficer, null);
+    expect(await signInLockout(changeOfficer)).toEqual({ locked: false });
   });
 });
 

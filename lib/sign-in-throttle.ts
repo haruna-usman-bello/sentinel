@@ -19,16 +19,26 @@ const FAILED = "Sign-in failed";
  * Sentinel does not mount: every auth call is a server-side `auth.api` call,
  * so that limit never applies here. Failures are counted per email address, whether or not an account
  * has it, so the lock says nothing about which addresses exist. They are
- * counted from the activity log, where every failure is recorded anyway.
+ * counted from the activity log, where every failure is recorded anyway, and
+ * only since the account's password was last reset or changed, so an
+ * administrator's reset lifts the lock.
  */
 export async function signInLockout(
   email: string,
   now: Date = new Date(),
   db: Prisma.TransactionClient = prisma,
 ): Promise<{ locked: false } | { locked: true; minutesLeft: number }> {
-  const since = new Date(now.getTime() - LOCKOUT_MINUTES * 60_000);
+  const address = email.toLowerCase();
+  const windowStart = new Date(now.getTime() - LOCKOUT_MINUTES * 60_000);
+  // A password reset or change moves the credential's updatedAt, so failures before it no longer count.
+  const credential = await db.account.findFirst({
+    where: { providerId: "credential", user: { email: { equals: address, mode: "insensitive" } } },
+    select: { updatedAt: true },
+    orderBy: { updatedAt: "desc" },
+  });
+  const since = credential && credential.updatedAt > windowStart ? credential.updatedAt : windowStart;
   const failures = await db.activityLog.findMany({
-    where: { kind: "auth", action: FAILED, actorName: email.toLowerCase(), at: { gte: since } },
+    where: { kind: "auth", action: FAILED, actorName: address, at: { gte: since } },
     select: { at: true },
     orderBy: { at: "desc" },
     take: MAX_FAILED_SIGN_INS,
