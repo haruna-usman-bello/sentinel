@@ -1,9 +1,20 @@
 "use client";
 
-import { useState, useTransition } from "react";
+import { type ReactElement, useState, useTransition } from "react";
 import { toast } from "sonner";
 
 import { KeyValue } from "@/components/dashboard/panel";
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+  AlertDialogTrigger,
+} from "@/components/ui/alert-dialog";
 import { Button } from "@/components/ui/button";
 import {
   Dialog,
@@ -160,21 +171,82 @@ export function ManageAccountDialog({
           <Button variant="outline" disabled={pending} onClick={onClose}>
             Cancel
           </Button>
-          <Button variant="outline" disabled={pending} onClick={resetPassword}>
-            Reset password
-          </Button>
-          <Button
-            variant={account.active ? "destructive" : "outline"}
-            disabled={pending}
-            onClick={() => run(() => toggleAccountAction(account.id))}
-          >
-            {account.active ? "Deactivate" : "Reactivate"}
-          </Button>
+          <Confirm
+            trigger={
+              <Button variant="outline" disabled={pending}>
+                Reset password
+              </Button>
+            }
+            title={`Reset ${account.name}'s password?`}
+            description="Their current password stops working, and they are signed out on every device. You get a temporary password to give them."
+            action="Reset password"
+            onConfirm={resetPassword}
+          />
+          {account.active ? (
+            <Confirm
+              trigger={
+                <Button variant="destructive" disabled={pending}>
+                  Deactivate
+                </Button>
+              }
+              title={`Deactivate ${account.name}?`}
+              description="They are signed out now and cannot sign in until the account is reactivated. Their history stays in the audit trail."
+              action="Deactivate"
+              destructive
+              onConfirm={() => run(() => toggleAccountAction(account.id))}
+            />
+          ) : (
+            <Button
+              variant="outline"
+              disabled={pending}
+              onClick={() => run(() => toggleAccountAction(account.id))}
+            >
+              Reactivate
+            </Button>
+          )}
           <Button disabled={pending} onClick={save}>
             {pending ? "Saving…" : "Save changes"}
           </Button>
         </DialogFooter>
       </DialogContent>
     </Dialog>
+  );
+}
+
+/** A step that loses something asks first; Cancel and Escape change nothing. */
+function Confirm({
+  trigger,
+  title,
+  description,
+  action,
+  destructive,
+  onConfirm,
+}: {
+  trigger: ReactElement;
+  title: string;
+  description: string;
+  action: string;
+  destructive?: boolean;
+  onConfirm: () => void;
+}) {
+  return (
+    <AlertDialog>
+      <AlertDialogTrigger asChild>{trigger}</AlertDialogTrigger>
+      <AlertDialogContent>
+        <AlertDialogHeader>
+          <AlertDialogTitle>{title}</AlertDialogTitle>
+          <AlertDialogDescription>{description}</AlertDialogDescription>
+        </AlertDialogHeader>
+        <AlertDialogFooter>
+          <AlertDialogCancel>Cancel</AlertDialogCancel>
+          <AlertDialogAction
+            variant={destructive ? "destructive" : "default"}
+            onClick={onConfirm}
+          >
+            {action}
+          </AlertDialogAction>
+        </AlertDialogFooter>
+      </AlertDialogContent>
+    </AlertDialog>
   );
 }
