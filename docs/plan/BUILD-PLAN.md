@@ -279,7 +279,7 @@ Ticked form (filled by /play): `- [x] F1. ... — evidence: <files changed>; <te
 
 ## Audit
 Written by /play from the plan-auditor's verdict. Must say PASS before Status can be DONE.
-Audit: REOPENED — 2026-12-13: the code review of the rebuilt items reopened F16 (see its line). Re-audit after it is rebuilt.
+Audit: PASS — 2026-12-13 (plan-auditor against v1.3 after F16's second rebuild: built as its line and CR1 say; typecheck and lint clean, `npm test` 220/220, `npm run test:db` 119/119; nothing unplanned since ed58c2f.)
 Earlier: audit PASS — 2026-12-13 (plan-auditor against v1.3, after the finish-stage code review reopened F1, F6 and F16 and CR3 reopened F17: all four rebuilt as written; typecheck and lint clean, `npm test` 219/219, `npm run test:db` 119/119; nothing unplanned since d149aab. Browser check of F17 by its builder at 390px and 1280px.)
 Earlier: audit PASS — 2026-12-13 (plan-auditor against v1.2: F1–F22 built as written, including CR1 and CR2; typecheck and lint clean, `npm test` 203/203, `npm run test:db` 118/118 re-run; security headers and the removed auth route checked live; Flags, Situation report and account confirmations checked in a browser at 390px and 1280px against the mockups, including the Flags empty-state sentence. Not seen live: the worklist and queue no-reports sentence (covered by reports-arrived.db.test.ts) and the confirm path of Reset password and Deactivate.)
 
