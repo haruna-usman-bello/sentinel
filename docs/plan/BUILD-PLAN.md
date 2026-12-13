@@ -279,7 +279,7 @@ Ticked form (filled by /play): `- [x] F1. ... — evidence: <files changed>; <te
 
 ## Audit
 Written by /play from the plan-auditor's verdict. Must say PASS before Status can be DONE.
-Audit: NOT RUN
+Audit: PASS — 2026-12-13 (plan-auditor against v1.2: F1–F22 built as written, including CR1 and CR2; typecheck and lint clean, `npm test` 203/203, `npm run test:db` 118/118 re-run; security headers and the removed auth route checked live; Flags, Situation report and account confirmations checked in a browser at 390px and 1280px against the mockups, including the Flags empty-state sentence. Not seen live: the worklist and queue no-reports sentence (covered by reports-arrived.db.test.ts) and the confirm path of Reset password and Deactivate.)
 
 ## Change log
 | Version | Date | Change | Why | Approved by |
