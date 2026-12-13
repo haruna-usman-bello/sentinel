@@ -6,11 +6,11 @@ import { DenialNotice } from "@/components/dashboard/notices";
 import { Lead, PageBody, PageHeader } from "@/components/dashboard/page-header";
 import { SectionHeading } from "@/components/dashboard/panel";
 import { RoleGate } from "@/components/dashboard/role-gate";
-import { monthLong, stateRollup } from "@/lib/domain";
+import { monthLong, monthState, noReportsYet, stateRollup } from "@/lib/domain";
 import { listFlags } from "@/lib/queries/flags";
 import { resolvePeriod } from "@/lib/queries/periods";
 import { viewer } from "@/lib/queries/shared";
-import { monthReporting } from "@/lib/queries/system";
+import { monthReporting, reportsArrived } from "@/lib/queries/system";
 
 /** The 36 states and the Federal Capital Territory. */
 const TOTAL_STATES = 37;
@@ -24,8 +24,14 @@ export default async function NationalPage(props: PageProps<"/national">) {
   if (role.key !== "national") return <RoleGate allow={["national"]} />;
 
   const { period } = await resolvePeriod((await props.searchParams).period);
-  const [flags, reporting] = await Promise.all([listFlags(scope, period), monthReporting(scope, period)]);
+  const [flags, reporting, arrived] = await Promise.all([
+    listFlags(scope, period),
+    monthReporting(scope, period),
+    reportsArrived(scope, period),
+  ]);
   const month = monthLong(period);
+  // Without a report for the month there is nothing to judge, so no all-clear.
+  const state = monthState(arrived, reporting.expected);
 
   const missingByState = new Map<string, number>();
   for (const report of reporting.missing) {
@@ -58,19 +64,23 @@ export default async function NationalPage(props: PageProps<"/national">) {
             <strong>
               {plural(open, "flag is", "flags are")} open in {plural(statesOpen, "state", "states")}.
             </strong>
+          ) : state === "none" ? (
+            <strong>{noReportsYet(period)}</strong>
           ) : (
             <strong>No flag is open anywhere.</strong>
           )}{" "}
           {confirmed
             ? `${plural(confirmed, "confirmed outbreak is", "confirmed outbreaks are")} still being responded to. `
             : ""}
-          {reporting.expected
-            ? `${reporting.received} of ${reporting.expected} expected reports arrived for ${month}${
-                reporting.facilitiesMissing
-                  ? `, with ${plural(reporting.facilitiesMissing, "facility", "facilities")} missing at least one.`
-                  : "."
-              }`
-            : `No reports were due yet for ${month}.`}
+          {state === "none"
+            ? ""
+            : state === "owed"
+              ? `${reporting.received} of ${reporting.expected} expected reports arrived for ${month}${
+                  reporting.facilitiesMissing
+                    ? `, with ${plural(reporting.facilitiesMissing, "facility", "facilities")} missing at least one.`
+                    : "."
+                }`
+              : `No reports were due yet for ${month}.`}
         </Lead>
 
         <section className="flex flex-col gap-2.5">
@@ -124,11 +134,13 @@ export default async function NationalPage(props: PageProps<"/national">) {
               ))}
             </ul>
           ) : null}
-          <p className="text-muted-foreground text-[0.88rem]">
-            {states.length
-              ? `The other ${TOTAL_STATES - states.length} of the 36 states and the FCT have nothing open and no missing reports for ${month}.`
-              : `All 36 states and the FCT have nothing open and no missing reports for ${month}.`}
-          </p>
+          {state === "none" && !states.length ? null : (
+            <p className="text-muted-foreground text-[0.88rem]">
+              {states.length
+                ? `The other ${TOTAL_STATES - states.length} of the 36 states and the FCT have nothing open and no missing reports for ${month}.`
+                : `All 36 states and the FCT have nothing open and no missing reports for ${month}.`}
+            </p>
+          )}
         </section>
       </PageBody>
     </>

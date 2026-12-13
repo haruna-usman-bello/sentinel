@@ -6,10 +6,11 @@ import { DenialNotice } from "@/components/dashboard/notices";
 import { Lead, PageBody, PageHeader } from "@/components/dashboard/page-header";
 import { RoleGate } from "@/components/dashboard/role-gate";
 import { Button } from "@/components/ui/button";
-import { isOpen, OUTCOME, shortDate } from "@/lib/domain";
+import { isOpen, noReportsYet, OUTCOME, shortDate } from "@/lib/domain";
 import { flagTrails, listFlags, withUsualLevels, type FlagTrail } from "@/lib/queries/flags";
 import { currentPeriod } from "@/lib/queries/periods";
 import { viewer } from "@/lib/queries/shared";
+import { reportsArrived } from "@/lib/queries/system";
 import type { Flag } from "@/lib/types";
 
 /** The line under a card: the latest finding while it is investigated, then how it was decided. */
@@ -50,7 +51,8 @@ export default async function WorklistPage() {
   if (role.key !== "officer") return <RoleGate allow={["officer"]} />;
 
   // No month picker: the worklist is what is open now, whichever month it came from.
-  const listed = await listFlags(scope, await currentPeriod());
+  const period = await currentPeriod();
+  const [listed, arrived] = await Promise.all([listFlags(scope, period), reportsArrived(scope, period)]);
   const [flags, trails] = await Promise.all([withUsualLevels(listed), flagTrails(listed)]);
 
   const toInvestigate = flags.filter((f) => f.status === "pending");
@@ -95,8 +97,10 @@ export default async function WorklistPage() {
               </strong>{" "}
               Nothing new to open.
             </>
-          ) : (
+          ) : arrived ? (
             <strong>Nothing needs you {where} right now.</strong>
+          ) : (
+            <strong>{noReportsYet(period, where)}</strong>
           )}
         </Lead>
 

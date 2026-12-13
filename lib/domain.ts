@@ -25,6 +25,20 @@ export function monthLong(period: string): string {
   return `${MONTHS[Number(period.slice(5)) - 1]} ${period.slice(0, 4)}`;
 }
 
+/** What a screen says in place of an all-clear when no report arrived for the month. */
+export function noReportsYet(period: string, where?: string): string {
+  return `No reports have arrived for ${monthLong(period)}${where ? ` ${where}` : ""} yet, so there is nothing to judge.`;
+}
+
+/**
+ * Where a month stands before any all-clear: no report arrived ("none"), reports
+ * arrived but none was owed yet ("not_due"), or some were owed ("owed").
+ */
+export function monthState(arrived: boolean, expected: number): "none" | "not_due" | "owed" {
+  if (!arrived) return "none";
+  return expected ? "owed" : "not_due";
+}
+
 /** "2026-08" → "Aug 26", for dense axis ticks. */
 export function monthTick(period: string): string {
   return `${MONTHS[Number(period.slice(5)) - 1].slice(0, 3)} ${period.slice(2, 4)}`;

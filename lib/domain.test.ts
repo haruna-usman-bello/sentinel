@@ -9,7 +9,9 @@ import {
   isFinding,
   monthJustEnded,
   monthsBefore,
+  monthState,
   movingAverage,
+  noReportsYet,
   paginate,
   recipientsFor,
   reportFlags,
@@ -369,6 +371,28 @@ describe("reportSummary", () => {
         "4 more flags from earlier months are still open. " +
         "2 outbreaks were confirmed this month, and 3 earlier outbreaks are still open. " +
         "7 facilities did not submit an expected report for September 2026.",
+    );
+  });
+});
+
+describe("monthState", () => {
+  it("gives no all-clear for a month no report arrived for", () => {
+    expect(monthState(false, 0)).toBe("none");
+  });
+
+  it("tells a month with reports but nothing owed yet from one with reports owed", () => {
+    expect(monthState(true, 0)).toBe("not_due");
+    expect(monthState(true, 20)).toBe("owed");
+  });
+});
+
+describe("noReportsYet", () => {
+  it("says why there is no all-clear, nationally and for a place", () => {
+    expect(noReportsYet("2031-01")).toBe(
+      "No reports have arrived for January 2031 yet, so there is nothing to judge.",
+    );
+    expect(noReportsYet("2031-01", "in Zaria LGA")).toBe(
+      "No reports have arrived for January 2031 in Zaria LGA yet, so there is nothing to judge.",
     );
   });
 });

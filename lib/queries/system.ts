@@ -201,6 +201,13 @@ export interface MonthReporting {
   facilitiesMissing: number;
 }
 
+/** Whether any report arrived in the scope for the month; without one, an all-clear would be false. */
+export async function reportsArrived(scope: Scope, period: string): Promise<boolean> {
+  const facility = facilityScope(scope);
+  if (!facility) return false;
+  return (await prisma.caseReport.count({ where: { period, facility } })) > 0;
+}
+
 /**
  * Which reports a month was owed in the scope, and which arrived. "Owed" is
  * the detector's own rule (see `reportOwed`), so the reports counted missing

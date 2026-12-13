@@ -3,10 +3,11 @@ import { FlagDecision } from "@/components/dashboard/flag-decision";
 import { DenialNotice } from "@/components/dashboard/notices";
 import { Lead, PageBody, PageHeader } from "@/components/dashboard/page-header";
 import { RoleGate } from "@/components/dashboard/role-gate";
-import { OUTCOME, shortDate } from "@/lib/domain";
+import { noReportsYet, OUTCOME, shortDate } from "@/lib/domain";
 import { flagTrails, listFlags, withUsualLevels, type FlagTrail } from "@/lib/queries/flags";
 import { currentPeriod } from "@/lib/queries/periods";
 import { viewer } from "@/lib/queries/shared";
+import { reportsArrived } from "@/lib/queries/system";
 import type { Flag } from "@/lib/types";
 
 export default async function QueuePage() {
@@ -14,7 +15,8 @@ export default async function QueuePage() {
   if (role.key !== "supervisor") return <RoleGate allow={["supervisor"]} />;
 
   // No month picker: the queue is what needs the supervisor now, whichever month it came from.
-  const listed = await listFlags(scope, await currentPeriod());
+  const period = await currentPeriod();
+  const [listed, arrived] = await Promise.all([listFlags(scope, period), reportsArrived(scope, period)]);
   const [flags, trails] = await Promise.all([withUsualLevels(listed), flagTrails(listed)]);
 
   const awaiting = flags.filter((f) => f.status === "investigating");
@@ -81,8 +83,10 @@ export default async function QueuePage() {
               <strong>Nothing awaits your decision {where}.</strong> {outbreaks[0].toUpperCase()}
               {outbreaks.slice(1)}.
             </>
-          ) : (
+          ) : arrived ? (
             <strong>Nothing needs you {where} right now.</strong>
+          ) : (
+            <strong>{noReportsYet(period, where)}</strong>
           )}
         </Lead>
 
