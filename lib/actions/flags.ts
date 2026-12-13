@@ -65,9 +65,15 @@ export async function transitionFlagAction(input: {
   const label = `${flag.facility.name} / ${flag.disease.name} ${flag.period}`;
   const notifications = await escalations(flag, to, role.key, user.name, note);
 
-  await prisma.$transaction([
-    prisma.flag.update({ where: { id: flag.id }, data: { status: to } }),
-    prisma.flagLog.create({
+  const moved = await prisma.$transaction(async (tx) => {
+    // Only from the status this decision was made on: a colleague who decided
+    // first wins, and this one writes nothing.
+    const { count } = await tx.flag.updateMany({
+      where: { id: flag.id, status: flag.status },
+      data: { status: to },
+    });
+    if (count === 0) return false;
+    await tx.flagLog.create({
       data: {
         flagId: flag.id,
         actorId: user.id,
@@ -76,8 +82,8 @@ export async function transitionFlagAction(input: {
         toStatus: to,
         note: note || null,
       },
-    }),
-    prisma.activityLog.create({
+    });
+    await tx.activityLog.create({
       data: {
         actorId: user.id,
         actorName: user.name,
@@ -86,9 +92,13 @@ export async function transitionFlagAction(input: {
         action: to === "closed" ? "Flag closed" : "Flag status changed",
         detail: `${label} → ${to}`,
       },
-    }),
-    ...(notifications.length ? [prisma.notification.createMany({ data: notifications })] : []),
-  ]);
+    });
+    if (notifications.length) await tx.notification.createMany({ data: notifications });
+    return true;
+  });
+  if (!moved) {
+    return { ok: false, error: "Someone else decided this flag a moment ago. Reload to see their decision." };
+  }
 
   // Only after the decision is safely written: a slow provider must never be
   // able to roll back an outbreak confirmation.
