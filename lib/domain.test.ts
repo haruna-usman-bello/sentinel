@@ -1,13 +1,12 @@
 import { describe, expect, it } from "vitest";
 
-import { EVALUATION, FLAGS, NOTIFICATIONS, caseSeries } from "@/lib/data";
+import { EVALUATION, FLAGS, caseSeries } from "@/lib/data";
 import {
   activeFilterCount,
   applyFilters,
   detectorMetrics,
   EMPTY_FILTERS,
   formatLevel,
-  inScope,
   isFinding,
   isOpen,
   monthJustEnded,
@@ -19,19 +18,15 @@ import {
   recipientsFor,
   reportFlags,
   reportSummary,
-  scopedNotifications,
   shortDate,
   signalLine,
   stateRollup,
   toCsv,
-  visibleFlags,
 } from "@/lib/domain";
 import { ROLES } from "@/lib/roles";
 import type { Flag } from "@/lib/types";
 
 const zariaFlag = FLAGS.find((f) => f.facility === "F01")!; // Zaria LGA, Kaduna
-const giwaFlag = FLAGS.find((f) => f.facility === "F03")!; // Giwa LGA, Kaduna
-const edoFlag = FLAGS.find((f) => f.facility === "E01")!; // Edo
 
 describe("formatLevel", () => {
   it("shows one decimal unless the level needs two, without a times sign", () => {
@@ -43,71 +38,6 @@ describe("formatLevel", () => {
     expect(formatLevel(2.999)).toBe("3.0");
     expect(formatLevel(1.5)).not.toContain("×");
     expect([2, 2.25, 2.5].some((k) => formatLevel(k).includes("×"))).toBe(false);
-  });
-});
-
-describe("inScope", () => {
-  it("lets the national tier see everything", () => {
-    expect(inScope(edoFlag, {})).toBe(true);
-    expect(inScope(zariaFlag, {})).toBe(true);
-  });
-
-  it("limits a state coordinator to their own state", () => {
-    expect(inScope(zariaFlag, { state: "Kaduna" })).toBe(true);
-    expect(inScope(edoFlag, { state: "Kaduna" })).toBe(false);
-  });
-
-  it("limits an LGA role to their own LGA", () => {
-    expect(inScope(zariaFlag, { state: "Kaduna", lga: "Zaria" })).toBe(true);
-    expect(inScope(giwaFlag, { state: "Kaduna", lga: "Zaria" })).toBe(false);
-  });
-
-  it("shows the administrator no case data at all", () => {
-    expect(inScope(zariaFlag, { none: true })).toBe(false);
-  });
-});
-
-describe("visibleFlags", () => {
-  it("hides flags raised after the selected reporting period", () => {
-    const august = visibleFlags(FLAGS, {}, "2026-08");
-    const july = visibleFlags(FLAGS, {}, "2026-07");
-    expect(august.length).toBe(FLAGS.length);
-    expect(july.every((f) => f.period <= "2026-07")).toBe(true);
-    expect(july.length).toBeLessThan(august.length);
-  });
-
-  it("applies scope and period together", () => {
-    const rows = visibleFlags(FLAGS, { state: "Kaduna", lga: "Zaria" }, "2026-08");
-    expect(rows.every((f) => f.lga === "Zaria")).toBe(true);
-    expect(rows.length).toBe(4);
-  });
-});
-
-describe("scopedNotifications", () => {
-  it("gives the national tier every dispatch", () => {
-    expect(scopedNotifications(NOTIFICATIONS, {}, "national")).toHaveLength(
-      NOTIFICATIONS.length,
-    );
-  });
-
-  it("hides national-only dispatches from a state coordinator", () => {
-    const rows = scopedNotifications(NOTIFICATIONS, { state: "Kaduna" }, "state");
-    expect(rows.every((n) => n.scope.state === "Kaduna")).toBe(true);
-    expect(rows.some((n) => n.scope.state === undefined)).toBe(false);
-  });
-
-  it("limits an LGA role to dispatches addressed to that LGA", () => {
-    const rows = scopedNotifications(
-      NOTIFICATIONS,
-      { state: "Kaduna", lga: "Zaria" },
-      "supervisor",
-    );
-    expect(rows.length).toBe(1);
-    expect(rows[0].scope.lga).toBe("Zaria");
-  });
-
-  it("gives the administrator nothing", () => {
-    expect(scopedNotifications(NOTIFICATIONS, { none: true }, "sysadmin")).toEqual([]);
   });
 });
 

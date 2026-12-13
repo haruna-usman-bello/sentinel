@@ -4,10 +4,7 @@ import type {
   Flag,
   FlagLogEntry,
   FlagStatus,
-  Notification,
-  Role,
   RoleDefinition,
-  Scope,
 } from "@/lib/types";
 
 const MONTHS = [
@@ -189,22 +186,6 @@ export function reportSummary(
     .join(" ");
 }
 
-export function inScope(flag: Flag, scope: Scope): boolean {
-  if (scope.none) return false;
-  if (scope.state && flag.state !== scope.state) return false;
-  if (scope.lga && flag.lga !== scope.lga) return false;
-  return true;
-}
-
-/**
- * The app shows the system as it stood at the selected reporting period:
- * a flag raised after that month is not yet in view.
- */
-export function visibleFlags(flags: Flag[], scope: Scope, period: string): Flag[] {
-  // "YYYY-MM" orders lexically, so no lookup table is needed.
-  return flags.filter((f) => inScope(f, scope) && f.period <= period);
-}
-
 export function matchesQuery(flag: Flag, query: string): boolean {
   const q = query.trim().toLowerCase();
   if (!q) return true;
@@ -289,22 +270,6 @@ export function detectorMetrics(row: DetectorSweepRow): DetectorMetrics {
   const f1 = precision + recall ? (2 * precision * recall) / (precision + recall) : 0;
   const fpr = row.fp / (row.fp + row.tn || 1);
   return { precision, recall, f1, fpr };
-}
-
-/** Notifications a user is addressed by, resolved the way the dispatcher does. */
-export function scopedNotifications(
-  notifications: Notification[],
-  scope: Scope,
-  role: Role,
-): Notification[] {
-  if (role === "national") return notifications;
-  if (scope.none) return [];
-  return notifications.filter((n) => {
-    if (scope.state && n.scope.state && n.scope.state !== scope.state) return false;
-    if (scope.state && !n.scope.state) return false; // national-only dispatches
-    if (scope.lga) return n.scope.lga === scope.lga;
-    return true;
-  });
 }
 
 /**
