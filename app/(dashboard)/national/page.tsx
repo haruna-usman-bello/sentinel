@@ -30,7 +30,8 @@ export default async function NationalPage(props: PageProps<"/national">) {
     reportsArrived(scope, period),
   ]);
   const month = monthLong(period);
-  // Without a report for the month there is nothing to judge, so no all-clear.
+  // Without a report for the month there is nothing to judge, so no all-clear (see the lead);
+  // the reporting line still shows whenever reports were owed, even if none arrived.
   const state = monthState(arrived, reporting.expected);
 
   const missingByState = new Map<string, number>();
@@ -64,7 +65,7 @@ export default async function NationalPage(props: PageProps<"/national">) {
             <strong>
               {plural(open, "flag is", "flags are")} open in {plural(statesOpen, "state", "states")}.
             </strong>
-          ) : state === "none" ? (
+          ) : !arrived ? (
             <strong>{noReportsYet(period)}</strong>
           ) : (
             <strong>No flag is open anywhere.</strong>

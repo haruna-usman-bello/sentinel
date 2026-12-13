@@ -370,13 +370,17 @@ describe("reportSummary", () => {
 });
 
 describe("monthState", () => {
-  it("gives no all-clear for a month no report arrived for", () => {
+  it("is none for a month no report arrived for and none was owed", () => {
     expect(monthState(false, 0)).toBe("none");
   });
 
   it("tells a month with reports but nothing owed yet from one with reports owed", () => {
     expect(monthState(true, 0)).toBe("not_due");
     expect(monthState(true, 20)).toBe("owed");
+  });
+
+  it("keeps the reporting line for a month whose owed reports all failed to arrive", () => {
+    expect(monthState(false, 20)).toBe("owed");
   });
 });
 

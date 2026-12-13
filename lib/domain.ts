@@ -28,12 +28,13 @@ export function noReportsYet(period: string, where?: string): string {
 }
 
 /**
- * Where a month stands before any all-clear: no report arrived ("none"), reports
- * arrived but none was owed yet ("not_due"), or some were owed ("owed").
+ * Where a month's reporting stands: some reports were owed ("owed", even if none
+ * arrived), reports arrived but none was owed yet ("not_due"), or no report
+ * arrived and none was owed ("none").
  */
 export function monthState(arrived: boolean, expected: number): "none" | "not_due" | "owed" {
-  if (!arrived) return "none";
-  return expected ? "owed" : "not_due";
+  if (expected) return "owed";
+  return arrived ? "not_due" : "none";
 }
 
 /** "2026-08" → "Aug 26", for dense axis ticks. */
