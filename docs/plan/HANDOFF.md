@@ -19,6 +19,10 @@ Updated 2026-12-13, after F3.
 - F7 is not proven yet. The machine load average reached 200 to 310, from other sessions, not this build, and the test-database seed timed out (P2028).
 - Next step: once the load is under 20, run `npx vitest run --config vitest.db.config.mts lib/actions/accounts.db.test.ts lib/actions/facilities.db.test.ts lib/actions/notifications.db.test.ts`, then `npm test`. Then the F7 tester, then tick and commit.
 
+## Update 2026-12-13, about 08:00
+- F7 is committed (b6a2e3c). F8 (security headers) is being built.
+- The load stayed at 70 to 170 from other sessions. Tests still passed at about 70, so treat a seed timeout (P2028) as load and re-run once.
+
 ## Notes for later items
 - F5 changes the counting window in `signInLockout` (lib/sign-in-throttle.ts). It now runs inside `startPasswordAttempt` under the advisory lock, and its signature takes a transaction client.
 - Plan line "F1's guard is what lets F2 run `migrate reset` safely" (What later items need) is stale. F2 uses `migrate deploy` plus `db seed`, as its own Fix approach says.
