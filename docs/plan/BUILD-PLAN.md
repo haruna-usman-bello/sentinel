@@ -1,6 +1,6 @@
 # Build Plan: Sentinel
 Kind: FIX
-Status: BUILDING v1.1 — 2026-12-13
+Status: BUILDING v1.2 — 2026-12-13
 <!--
 Kind: APP (plan-build) or FIX (plan-fix).
 Status flow: DRAFT -> FROZEN vX.Y -> BUILDING vX.Y -> DONE vX.Y (PAUSED vX.Y if the user pauses).
@@ -143,7 +143,7 @@ Smallest change that fully fixes each finding. Reuse what exists. No new depende
   - The empty state reads: "No open flags for [month]. Choose ‘Any status’ in Filter to see decided ones."
   - A drill-down query param still opens the filters as today.
 - **F18 (N7).** Wording only; no mockup (owner's decision).
-  - One `formatLevel(k)` in lib/domain.ts returns "2.0" (one decimal, no "×"). It replaces the two local `level()` helpers (thresholds/alert-levels.tsx:18, detector/page.tsx:46) and every other place a level is shown:
+  - One `formatLevel(k)` in lib/domain.ts returns "2.0" (one decimal unless the level needs two, so 1.25 stays "1.25"; no "×"; CR2). It replaces the two local `level()` helpers (thresholds/alert-levels.tsx:18, detector/page.tsx:46) and every other place a level is shown:
     - flags/[id]/page.tsx:263 and :265 ("2.00 × the usual month-to-month variation" becomes "2.0 steps of the usual month-to-month variation"; the alert level line becomes "2.0 for [disease]")
     - detector-chart.tsx:49, :54 and :67
     - lib/actions/system.ts:94 and :102 (activity detail and toast)
@@ -290,3 +290,4 @@ Audit: NOT RUN
 | 0.2 | 2026-12-12 | Improvement round S1–S21 written in (all accepted); N33 password-check limit moved In; N13b added to Later; F15 section headings to `<h2>` (design-hook finding) | Improvement round | Owner |
 | 1.0 | 2026-12-13 | Frozen: 22 items F1–F22; 3 mockups approved; F4 side effect accepted | plan-fix freeze | Owner |
 | 1.1 | 2026-12-13 | CR1: F16 national uses `reportsArrived` instead of `reporting.expected === 0`; a month with reports but nothing owed says "No reports were due yet for [month]." | expected is 0 for early months that have reports, so the planned check gave a false sentence | Owner |
+| 1.2 | 2026-12-13 | CR2: `formatLevel` shows one decimal unless the level needs two (2 → "2.0", 1.25 → "1.25") | Levels such as 1.25 and 1.75 exist and the detector recommends 1.25; one decimal showed them as 1.3 and 1.8 | Owner |
