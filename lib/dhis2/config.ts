@@ -89,4 +89,4 @@ export function dhis2Url(config: Dhis2Config, path: string): string {
 export const DHIS2_SCHEDULE =
   "Monthly, on the 5th at 06:00 WAT, for the month that has just ended, followed immediately by a detection run";
 export const DHIS2_ON_FAILURE =
-  "One automatic retry after 15 minutes, then an alert to the national coordinator";
+  "No automatic retry. The DHIS2 screen shows the failure; run the pull again by hand.";
