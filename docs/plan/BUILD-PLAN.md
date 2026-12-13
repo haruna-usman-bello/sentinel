@@ -279,8 +279,8 @@ Ticked form (filled by /play): `- [x] F1. ... — evidence: <files changed>; <te
 
 ## Audit
 Written by /play from the plan-auditor's verdict. Must say PASS before Status can be DONE.
-Audit: REOPENED — 2026-12-13: the finish-stage code review reopened F1, F6 and F16 (see their lines), and CR3 (F17 drill-down) was approved as v1.3 and F17 reopened. Re-audit after they are rebuilt.
-Earlier: Audit: PASS — 2026-12-13 (plan-auditor against v1.2: F1–F22 built as written, including CR1 and CR2; typecheck and lint clean, `npm test` 203/203, `npm run test:db` 118/118 re-run; security headers and the removed auth route checked live; Flags, Situation report and account confirmations checked in a browser at 390px and 1280px against the mockups, including the Flags empty-state sentence. Not seen live: the worklist and queue no-reports sentence (covered by reports-arrived.db.test.ts) and the confirm path of Reset password and Deactivate.)
+Audit: PASS — 2026-12-13 (plan-auditor against v1.3, after the finish-stage code review reopened F1, F6 and F16 and CR3 reopened F17: all four rebuilt as written; typecheck and lint clean, `npm test` 219/219, `npm run test:db` 119/119; nothing unplanned since d149aab. Browser check of F17 by its builder at 390px and 1280px.)
+Earlier: audit PASS — 2026-12-13 (plan-auditor against v1.2: F1–F22 built as written, including CR1 and CR2; typecheck and lint clean, `npm test` 203/203, `npm run test:db` 118/118 re-run; security headers and the removed auth route checked live; Flags, Situation report and account confirmations checked in a browser at 390px and 1280px against the mockups, including the Flags empty-state sentence. Not seen live: the worklist and queue no-reports sentence (covered by reports-arrived.db.test.ts) and the confirm path of Reset password and Deactivate.)
 
 ## Change log
 | Version | Date | Change | Why | Approved by |
