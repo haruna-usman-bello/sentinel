@@ -1,5 +1,7 @@
 import "server-only";
 
+import { z } from "zod";
+
 import type { OrgUnit } from "./org-units";
 
 import { dhis2Config, dhis2Url } from "./config";
@@ -14,7 +16,8 @@ export interface DataValue {
   dataElement: string;
   period: string;
   orgUnit: string;
-  value: string;
+  /** Missing when DHIS2 holds only a comment for this value. */
+  value?: string | null;
   /**
    * Which part of a split figure this is, such as an age band or a sex. DHIS2
    * returns one value per part, and a month's count is the sum of them.
@@ -62,6 +65,55 @@ export class Dhis2Error extends Error {
   }
 }
 
+/*
+ * The shapes this system reads from DHIS2. They are loose: a field DHIS2 adds
+ * is let through, so only a wrong shape, not an extra field, fails a pull.
+ */
+const unitsAnswer = z.looseObject({
+  organisationUnits: z
+    .array(
+      z.looseObject({
+        id: z.string(),
+        displayName: z.string(),
+        code: z.string().nullish(),
+        level: z.number(),
+        ancestors: z
+          .array(z.looseObject({ id: z.string(), displayName: z.string(), level: z.number() }))
+          .nullish(),
+        // The coordinates are checked where they are used (pointOf, areaOf).
+        geometry: z.looseObject({ type: z.string(), coordinates: z.unknown() }).nullish(),
+      }),
+    )
+    .optional(),
+});
+
+const valuesAnswer = z.looseObject({
+  period: z.string().optional(),
+  orgUnit: z.string().optional(),
+  dataValues: z
+    .array(
+      z.looseObject({
+        dataElement: z.string(),
+        value: z.string().nullish(),
+        period: z.string().optional(),
+        orgUnit: z.string().optional(),
+        categoryOptionCombo: z.string().optional(),
+      }),
+    )
+    .optional(),
+});
+
+/** Checks an answer against its shape, refusing it in plain words when it does not fit. */
+async function read<T>(schema: z.ZodType<T>, response: Response, what: string): Promise<T> {
+  // No part of a body that is not JSON goes into the error, and so into the run's note.
+  const body: unknown = await response.json().catch(() => {
+    throw new Dhis2Error("DHIS2 sent a response that is not JSON");
+  });
+  const parsed = schema.safeParse(body);
+  if (!parsed.success) throw new Dhis2Error(`DHIS2 sent ${what} in a shape this system cannot read`);
+  return parsed.data;
+}
+
 /** Talks to a live instance over `GET /api/dataValueSets`. */
 export function liveTransport(timeoutMs = 30_000): Dhis2Transport {
   const config = dhis2Config();
@@ -81,7 +133,7 @@ export function liveTransport(timeoutMs = 30_000): Dhis2Transport {
     if (!response.ok) {
       throw new Dhis2Error(`HTTP ${response.status} from the DHIS2 endpoint`, response.status);
     }
-    const body = (await response.json()) as { organisationUnits?: OrgUnit[] };
+    const body = await read(unitsAnswer, response, "organisation units");
     return body.organisationUnits ?? [];
   }
 
@@ -102,11 +154,7 @@ export function liveTransport(timeoutMs = 30_000): Dhis2Transport {
     if (!response.ok) {
       throw new Dhis2Error(`HTTP ${response.status} from the DHIS2 endpoint`, response.status);
     }
-    const body = (await response.json()) as {
-      period?: string;
-      orgUnit?: string;
-      dataValues?: (Omit<DataValue, "period" | "orgUnit"> & Partial<DataValue>)[];
-    };
+    const body = await read(valuesAnswer, response, "data values");
     // DHIS2 states a field once, at the top, when every value shares it: the
     // month always, and the facility when only one was asked about.
     return (body.dataValues ?? []).map((v) => ({

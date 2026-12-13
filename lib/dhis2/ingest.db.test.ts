@@ -205,6 +205,70 @@ describe("a monthly cycle", () => {
     }
   });
 
+  it("skips a negative count rather than storing or adding it", async () => {
+    const period = await freshPeriod();
+    const since = new Date();
+    await mapToDhis2();
+    const dhis2Period = period.replace("-", "");
+
+    try {
+      await runIngestion({
+        period,
+        transport: fixtureTransport([
+          { orgUnit: "OU_F01", dataElement: "DE_CHOL", period: dhis2Period, value: "20", categoryOptionCombo: "UNDER_5" },
+          { orgUnit: "OU_F01", dataElement: "DE_CHOL", period: dhis2Period, value: "-3", categoryOptionCombo: "5_AND_OVER" },
+          { orgUnit: "OU_F05", dataElement: "DE_MEAS", period: dhis2Period, value: "-4" },
+        ]),
+      });
+
+      const stored = await prisma.caseReport.findFirstOrThrow({
+        where: { period, facility: { code: "F01" }, disease: { name: "Cholera" } },
+      });
+      expect(stored.count).toBe(20);
+      expect(await prisma.caseReport.count({ where: { period, count: { lt: 0 } } })).toBe(0);
+    } finally {
+      await cleanup(since, period);
+    }
+  });
+
+  it("skips a value that is not a whole number, is missing, or is too large to store", async () => {
+    const period = await freshPeriod();
+    const since = new Date();
+    await mapToDhis2();
+    const dhis2Period = period.replace("-", "");
+    const part = (value: string | null, categoryOptionCombo: string): DataValue => ({
+      orgUnit: "OU_F01", dataElement: "DE_CHOL", period: dhis2Period, value, categoryOptionCombo,
+    });
+
+    try {
+      const run = await runIngestion({
+        period,
+        transport: fixtureTransport([
+          part("20", "A"),
+          part(null, "B"), // a comment with no figure
+          part("12abc", "C"),
+          part("3.9", "D"),
+          part("2147483648", "E"), // one above the largest count the database holds
+          { orgUnit: "OU_F05", dataElement: "DE_CHOL", period: dhis2Period, value: "2147483647", categoryOptionCombo: "A" },
+          { orgUnit: "OU_F05", dataElement: "DE_CHOL", period: dhis2Period, value: "5", categoryOptionCombo: "B" },
+        ]),
+      });
+      expect(run.status).not.toBe("fail");
+
+      const stored = await prisma.caseReport.findFirstOrThrow({
+        where: { period, facility: { code: "F01" }, disease: { name: "Cholera" } },
+      });
+      expect(stored.count).toBe(20);
+      // A total past the largest count is held at it, not lost with the whole pull.
+      const capped = await prisma.caseReport.findFirstOrThrow({
+        where: { period, facility: { code: "F05" }, disease: { name: "Cholera" } },
+      });
+      expect(capped.count).toBe(2147483647);
+    } finally {
+      await cleanup(since, period);
+    }
+  });
+
   it("says what is missing when nothing is linked to DHIS2, without asking it", async () => {
     const period = await freshPeriod();
     const since = new Date();
