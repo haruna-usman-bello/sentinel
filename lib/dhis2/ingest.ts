@@ -139,8 +139,9 @@ export async function runIngestion(options: {
     const facilityId = facilityByOrgUnit.get(v.orgUnit);
     const diseaseId = diseaseByElement.get(v.dataElement);
     if (!facilityId || !diseaseId || fromDhis2Period(v.period) !== period) continue;
-    // Only a whole number of cases the count column can hold; anything else is skipped.
-    if (!/^\d+$/.test(v.value ?? "")) continue;
+    // Only a whole number of cases the count column can hold ("12" or "12.0", as DHIS2
+    // writes a NUMBER value type); anything else is skipped.
+    if (!/^\d+(\.0+)?$/.test(v.value ?? "")) continue;
     const count = Number(v.value);
     if (count > MAX_COUNT) continue;
     // DHIS2 often splits a month's figure by age or sex, one value per part;

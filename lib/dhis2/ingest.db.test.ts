@@ -256,7 +256,7 @@ describe("a monthly cycle", () => {
     }
   });
 
-  it("skips a value that is not a whole number, is missing, or is too large to store", async () => {
+  it("keeps a whole number written as 12.0 and skips a value that is not a whole number, is missing, or is too large to store", async () => {
     const period = await freshPeriod();
     const since = new Date();
     await mapToDhis2();
@@ -273,6 +273,7 @@ describe("a monthly cycle", () => {
           part(null, "B"), // a comment with no figure
           part("12abc", "C"),
           part("3.9", "D"),
+          part("12.0", "F"), // a whole number from a DHIS2 NUMBER value type
           part("2147483648", "E"), // one above the largest count the database holds
           { orgUnit: "OU_F05", dataElement: "DE_CHOL", period: dhis2Period, value: "2147483647", categoryOptionCombo: "A" },
           { orgUnit: "OU_F05", dataElement: "DE_CHOL", period: dhis2Period, value: "5", categoryOptionCombo: "B" },
@@ -283,7 +284,7 @@ describe("a monthly cycle", () => {
       const stored = await prisma.caseReport.findFirstOrThrow({
         where: { period, facility: { code: "F01" }, disease: { name: "Cholera" } },
       });
-      expect(stored.count).toBe(20);
+      expect(stored.count).toBe(32);
       // A total past the largest count is held at it, not lost with the whole pull.
       const capped = await prisma.caseReport.findFirstOrThrow({
         where: { period, facility: { code: "F05" }, disease: { name: "Cholera" } },
