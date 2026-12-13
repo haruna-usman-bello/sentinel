@@ -201,11 +201,14 @@ export interface MonthReporting {
   facilitiesMissing: number;
 }
 
-/** Whether any report arrived in the scope for the month; without one, an all-clear would be false. */
+/**
+ * Whether any report arrived in the scope for the month; without one, an all-clear would be false.
+ * Only rows with a figure count: ingestion saves a null-count row for each expected pair that sent nothing.
+ */
 export async function reportsArrived(scope: Scope, period: string): Promise<boolean> {
   const facility = facilityScope(scope);
   if (!facility) return false;
-  return (await prisma.caseReport.count({ where: { period, facility } })) > 0;
+  return (await prisma.caseReport.count({ where: { period, facility, count: { not: null } } })) > 0;
 }
 
 /**
