@@ -1,6 +1,6 @@
 # Build Plan: Sentinel
 Kind: FIX
-Status: BUILDING v1.0 — 2026-12-13
+Status: BUILDING v1.1 — 2026-12-13
 <!--
 Kind: APP (plan-build) or FIX (plan-fix).
 Status flow: DRAFT -> FROZEN vX.Y -> BUILDING vX.Y -> DONE vX.Y (PAUSED vX.Y if the user pauses).
@@ -131,7 +131,7 @@ Smallest change that fully fixes each finding. Reuse what exists. No new depende
   - The `listFlags` used by Flags is not changed.
   - The report's 4 section headings become `<h2>` (they are `<h3>` under the page `<h1>` today, which skips a level for screen readers).
 - **F16 (N5).** Before showing an all-clear, the screens check whether any data exists for the month. Without data they say: "No reports have arrived for [month] yet, so there is nothing to judge." Wording only; no mockup (owner's decision, Change log).
-  - National reuses `reporting.expected === 0` (national/page.tsx:27), with no new query.
+  - National uses the same `reportsArrived(scope, period)` count as worklist and queue (CR1). `reporting.expected === 0` alone is not used: it is also 0 for months that have reports but under 3 months of history. Such a month says: "No reports were due yet for [month]."
   - Worklist and queue use `prisma.caseReport.count({ where: { period, facility: facilityScope(scope) } })`.
   - Worklist and queue, now: "Nothing needs you [where] right now." Then, when no reports exist: "No reports have arrived for [month] [where] yet, so there is nothing to judge."
   - National, now: "All 36 states and the FCT have nothing open and no missing reports for [month]." Then: "No reports have arrived for [month] yet, so there is nothing to judge."
@@ -167,7 +167,7 @@ Smallest change that fully fixes each finding. Reuse what exists. No new depende
 - F18's `formatLevel` lives in lib/domain.ts, next to F15's `reportFlags`. The two do not touch each other.
 - F7's parse failure message "Check the form." matches the existing `fieldErrors` pattern, and F11's tests rely on it.
 - F15 and F17 both read flags with their status. F15 changes only the export page's own filtering, so F17 does not depend on it.
-- F16 needs a "reports exist for scope and month" check: `reporting.expected` on national, `prisma.caseReport.count` with `facilityScope(scope)` on worklist and queue. Both exist.
+- F16 needs a "reports exist for scope and month" check: `reportsArrived(scope, period)`, a `prisma.caseReport.count` with `facilityScope(scope)`, on worklist, queue and national (CR1, v1.1).
 - F21 deletes `inScope`, `visibleFlags` and `scopedNotifications`. No F item uses them.
 
 ## Test plan
@@ -249,7 +249,7 @@ Suggestions from researcher, reviewer and security-checker on the plan, before f
 | S18 | F17: count active filters against `EMPTY_FILTERS`; keep `"all"` as Any status, `"open"` default | reviewer | Accepted | F17 |
 | S19 | F6: keep Zod loose; skip negatives with one line in ingest.ts | reviewer | Accepted | F6 |
 | S20 | F9: `safeParse` in config so the DHIS2 screen never crashes; refuse http in `liveTransport`; leave numbers alone in CSV | reviewer | Accepted | F9 |
-| S21 | F16 national: reuse `reporting.expected === 0` | reviewer | Accepted | F16 |
+| S21 | F16 national: reuse `reporting.expected === 0` | reviewer | Accepted, then replaced by CR1 (v1.1) | F16 |
 
 ## Build Checklist
 One deliverable per item, in build order: data-loss and test footing first, then security, then data bugs, then UX, then cleanup.
@@ -289,3 +289,4 @@ Audit: NOT RUN
 | 0.1 | 2026-12-12 | docs/design/DESIGN.md and tokens.css recorded from the current look | Owner chose "Record current look" | Owner |
 | 0.2 | 2026-12-12 | Improvement round S1–S21 written in (all accepted); N33 password-check limit moved In; N13b added to Later; F15 section headings to `<h2>` (design-hook finding) | Improvement round | Owner |
 | 1.0 | 2026-12-13 | Frozen: 22 items F1–F22; 3 mockups approved; F4 side effect accepted | plan-fix freeze | Owner |
+| 1.1 | 2026-12-13 | CR1: F16 national uses `reportsArrived` instead of `reporting.expected === 0`; a month with reports but nothing owed says "No reports were due yet for [month]." | expected is 0 for early months that have reports, so the planned check gave a false sentence | Owner |
