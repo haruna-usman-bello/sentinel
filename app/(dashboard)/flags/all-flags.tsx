@@ -17,11 +17,19 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
-import { EMPTY_FILTERS, STATUS_LABEL, applyFilters, paginate } from "@/lib/domain";
+import {
+  EMPTY_FILTERS,
+  STATUS_LABEL,
+  activeFilterCount,
+  applyFilters,
+  isOpen,
+  monthLong,
+  paginate,
+} from "@/lib/domain";
 import { FLAG_STATUSES, type Flag } from "@/lib/types";
 
 export function AllFlags({ flags: scopedFlags }: { flags: Flag[] }) {
-  const { role } = useDashboard();
+  const { role, period } = useDashboard();
   const params = useSearchParams();
 
   // A drill-down from the national summary or a state's LGA list arrives as a query param.
@@ -32,7 +40,7 @@ export function AllFlags({ flags: scopedFlags }: { flags: Flag[] }) {
   }));
   const [query, setQuery] = useState("");
   const [page, setPage] = useState(1);
-  const activeFilters = Object.values(filters).filter((v) => v !== "all").length;
+  const activeFilters = activeFilterCount(filters);
   // The filters stay out of the way until asked for, or until a drill-down has set one.
   const [showFilters, setShowFilters] = useState(activeFilters > 0);
 
@@ -55,6 +63,10 @@ export function AllFlags({ flags: scopedFlags }: { flags: Flag[] }) {
   const matched = applyFilters(scopedFlags, filters, query);
   const pageData = paginate(matched, page);
   const narrowed = query !== "" || activeFilters > 0;
+  // The count line counts open flags in the default view and every flag otherwise.
+  const openView = filters.status === "open";
+  const total = openView ? scopedFlags.filter(isOpen).length : scopedFlags.length;
+  const noun = `${openView ? "open " : ""}${total === 1 ? "flag" : "flags"}`;
 
   function update(key: keyof typeof filters, value: string) {
     setFilters((prev) => ({ ...prev, [key]: value, ...(key === "state" ? { lga: "all" } : {}) }));
@@ -107,8 +119,7 @@ export function AllFlags({ flags: scopedFlags }: { flags: Flag[] }) {
               </Button>
             ) : null}
             <span className="text-muted-foreground ml-auto text-[0.86rem]">
-              {narrowed ? `${matched.length} of ${scopedFlags.length}` : `${scopedFlags.length}`}{" "}
-              {scopedFlags.length === 1 ? "flag" : "flags"}
+              {matched.length === total ? total : `${matched.length} of ${total}`} {noun}
             </span>
           </div>
 
@@ -119,12 +130,13 @@ export function AllFlags({ flags: scopedFlags }: { flags: Flag[] }) {
                   <SelectValue />
                 </SelectTrigger>
                 <SelectContent>
-                  <SelectItem value="all">Any status</SelectItem>
+                  <SelectItem value="open">Open (to open or under investigation)</SelectItem>
                   {FLAG_STATUSES.map((s) => (
                     <SelectItem key={s} value={s}>
                       {STATUS_LABEL[s]}
                     </SelectItem>
                   ))}
+                  <SelectItem value="all">Any status, decided ones too</SelectItem>
                 </SelectContent>
               </Select>
 
@@ -184,7 +196,9 @@ export function AllFlags({ flags: scopedFlags }: { flags: Flag[] }) {
             </FlagList>
           ) : (
             <p className="text-muted-foreground border-t py-4 text-[0.9rem]">
-              {scopedFlags.length ? (
+              {scopedFlags.length && !narrowed ? (
+                `No open flags for ${monthLong(period)}. Choose ‘Any status’ in Filter to see decided ones.`
+              ) : scopedFlags.length ? (
                 <>
                   Nothing matches {query ? `“${query}”` : "those filters"}.{" "}
                   <button

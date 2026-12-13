@@ -2,11 +2,13 @@ import { describe, expect, it } from "vitest";
 
 import { EVALUATION, FLAGS, NOTIFICATIONS, caseSeries } from "@/lib/data";
 import {
+  activeFilterCount,
   applyFilters,
   detectorMetrics,
   EMPTY_FILTERS,
   inScope,
   isFinding,
+  isOpen,
   monthJustEnded,
   monthsBefore,
   monthState,
@@ -210,6 +212,43 @@ describe("applyFilters", () => {
     );
     expect(rows.every((f) => f.disease === "Cholera" && f.lga === "Zaria")).toBe(true);
     expect(rows.length).toBe(2);
+  });
+  it("shows only open flags by default", () => {
+    const rows = applyFilters(FLAGS, EMPTY_FILTERS, "");
+    expect(EMPTY_FILTERS.status).toBe("open");
+    expect(rows.length).toBe(FLAGS.filter(isOpen).length);
+    expect(rows.every((f) => f.status === "pending" || f.status === "investigating")).toBe(true);
+    expect(rows.length).toBeLessThan(FLAGS.length);
+  });
+  it("drops confirmed, false alarm and closed flags when open", () => {
+    const rows = applyFilters(FLAGS, EMPTY_FILTERS, "");
+    for (const s of ["confirmed", "false_alarm", "closed"] as const) {
+      expect(FLAGS.some((f) => f.status === s)).toBe(true);
+      expect(rows.some((f) => f.status === s)).toBe(false);
+    }
+  });
+  it("combines open with other filters and search", () => {
+    const byDisease = applyFilters(FLAGS, { ...EMPTY_FILTERS, disease: "Cholera" }, "");
+    expect(byDisease.every((f) => f.disease === "Cholera" && isOpen(f))).toBe(true);
+    const all = applyFilters(FLAGS, { ...EMPTY_FILTERS, status: "all", disease: "Cholera" }, "");
+    expect(byDisease.length).toBeLessThanOrEqual(all.length);
+    expect(applyFilters(FLAGS, EMPTY_FILTERS, "zzz")).toHaveLength(0);
+  });
+  it("still filters one exact status", () => {
+    const rows = applyFilters(FLAGS, { ...EMPTY_FILTERS, status: "confirmed" }, "");
+    expect(rows.length).toBeGreaterThan(0);
+    expect(rows.every((f) => f.status === "confirmed")).toBe(true);
+  });
+  it("shows decided flags too for any status", () => {
+    expect(applyFilters(FLAGS, { ...EMPTY_FILTERS, status: "all" }, "")).toHaveLength(FLAGS.length);
+  });
+});
+
+describe("activeFilterCount", () => {
+  it("counts filters that differ from the default, so the default counts none", () => {
+    expect(activeFilterCount(EMPTY_FILTERS)).toBe(0);
+    expect(activeFilterCount({ ...EMPTY_FILTERS, status: "all" })).toBe(1);
+    expect(activeFilterCount({ ...EMPTY_FILTERS, state: "Kaduna", lga: "Zaria" })).toBe(2);
   });
 });
 

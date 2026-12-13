@@ -212,18 +212,26 @@ export interface FlagFilters {
   state: string;
 }
 
+/** The default view: open flags only (status "open"); "all" is Any status, decided ones too. */
 export const EMPTY_FILTERS: FlagFilters = {
   disease: "all",
-  status: "all",
+  status: "open",
   lga: "all",
   state: "all",
 };
+
+/** Filters set away from the default, so the default view counts none. */
+export function activeFilterCount(filters: FlagFilters): number {
+  return (Object.keys(EMPTY_FILTERS) as (keyof FlagFilters)[]).filter((k) => filters[k] !== EMPTY_FILTERS[k])
+    .length;
+}
 
 export function applyFilters(flags: Flag[], filters: FlagFilters, query: string): Flag[] {
   return flags.filter(
     (f) =>
       (filters.disease === "all" || f.disease === filters.disease) &&
-      (filters.status === "all" || f.status === filters.status) &&
+      (filters.status === "all" ||
+        (filters.status === "open" ? isOpen(f) : f.status === filters.status)) &&
       (filters.lga === "all" || f.lga === filters.lga) &&
       (filters.state === "all" || f.state === filters.state) &&
       matchesQuery(f, query),
