@@ -91,8 +91,7 @@ export async function signOutAction(): Promise<void> {
  */
 export async function signInAsAccountAction(formData: FormData): Promise<void> {
   if (process.env.NODE_ENV === "production") return;
-  await openSession(
-    String(formData.get("email") ?? ""),
-    process.env.SEED_PASSWORD ?? "password123",
-  );
+  const email = signInSchema.shape.email.safeParse(formData.get("email"));
+  if (!email.success) return;
+  await openSession(email.data, process.env.SEED_PASSWORD ?? "password123");
 }

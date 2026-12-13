@@ -77,6 +77,15 @@ describe("transitionFlagAction", () => {
     expect((await flagAt("F09", "2026-08")).status).toBe("pending");
   });
 
+  it("refuses a flag ID longer than 64 characters, changing nothing", async () => {
+    signedIn.user = await userByEmail("supervisor.kudan@example.org");
+    const logs = await prisma.flagLog.count();
+    const result = await transitionFlagAction({ flagId: "a".repeat(65), to: "investigating", note: "" });
+    expect(result).toMatchObject({ ok: false, error: "Check the form." });
+    expect((await flagAt("F09", "2026-08")).status).toBe("pending");
+    expect(await prisma.flagLog.count()).toBe(logs);
+  });
+
   it("records an officer's investigation in the audit trail and activity log, without broadcasting", async () => {
     signedIn.user = await userByEmail("officer.kudan@example.org");
     const kudan = await flagAt("F09", "2026-08");

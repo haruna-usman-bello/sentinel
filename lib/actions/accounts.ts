@@ -19,10 +19,11 @@ import {
   createAccountSchema,
   fieldErrors,
   ownPhoneSchema,
+  recordIdSchema,
   updateAccountSchema,
 } from "@/lib/validation";
 
-import { SESSION_EXPIRED, type ActionResult } from "./shared";
+import { CHECK_THE_FORM, SESSION_EXPIRED, type ActionResult } from "./shared";
 
 /** One-time credential handed to the administrator to pass on; it is never stored in clear. */
 const temporaryPassword = () =>
@@ -268,9 +269,11 @@ export async function signOutOtherSessionsAction(): Promise<ActionResult> {
  */
 export async function toggleAccountAction(accountId: string): Promise<ActionResult> {
   if (!(await currentSession())) return SESSION_EXPIRED;
+  const id = recordIdSchema.safeParse(accountId);
+  if (!id.success) return CHECK_THE_FORM;
   const { user, scope } = await viewer();
 
-  const target = await administered(accountId);
+  const target = await administered(id.data);
   if (!target) return { ok: false, error: "That account is not yours to manage." };
   if (target.id === user.id) return { ok: false, error: "You cannot deactivate your own account." };
 
@@ -300,9 +303,11 @@ export async function resetAccountPasswordAction(
   accountId: string,
 ): Promise<ActionResult & { temporaryPassword?: string }> {
   if (!(await currentSession())) return SESSION_EXPIRED;
+  const id = recordIdSchema.safeParse(accountId);
+  if (!id.success) return CHECK_THE_FORM;
   const { user, scope } = await viewer();
 
-  const target = await administered(accountId);
+  const target = await administered(id.data);
   if (!target) return { ok: false, error: "That account is not yours to manage." };
 
   const password = temporaryPassword();

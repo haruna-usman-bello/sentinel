@@ -118,6 +118,20 @@ describe("a state coordinator administering accounts", () => {
     expect(await prisma.account.count({ where: { userId: otherStateId } })).toBe(0);
   });
 
+  it("refuses an account ID that is not a short string, changing nothing", async () => {
+    const snapshot = async () => ({
+      users: await prisma.user.findMany({ select: { id: true, name: true, active: true }, orderBy: { id: "asc" } }),
+      credentials: await prisma.account.findMany({ select: { id: true, password: true }, orderBy: { id: "asc" } }),
+    });
+    const before = await snapshot();
+    const checkForm = { ok: false, error: "Check the form." };
+    for (const bad of [{ not: "x" }, "a".repeat(65)] as unknown as string[]) {
+      expect(await toggleAccountAction(bad)).toMatchObject(checkForm);
+      expect(await resetAccountPasswordAction(bad)).toMatchObject(checkForm);
+    }
+    expect(await snapshot()).toEqual(before);
+  });
+
   it("lists no state-role account", async () => {
     const me = signedIn.user!;
     const accounts = await listAccounts(scopeOf(me), me.role);

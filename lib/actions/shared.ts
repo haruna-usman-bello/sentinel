@@ -13,3 +13,6 @@ export const SESSION_EXPIRED: ActionResult = {
   ok: false,
   error: "Your session has expired. Sign in again to continue.",
 };
+
+/** Input the screen could not have sent: refused before anything reads it. */
+export const CHECK_THE_FORM = { ok: false, error: "Check the form." } as const satisfies ActionResult;
