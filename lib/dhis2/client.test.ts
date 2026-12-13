@@ -109,6 +109,20 @@ describe("the live DHIS2 transport", () => {
     await expect(pull()).rejects.toBeInstanceOf(Dhis2Error);
   });
 
+  it("refuses a plain-http instance that is not on this machine, at the request", async () => {
+    vi.stubEnv("DHIS2_BASE_URL", "http://dhis2.example.org");
+    const transport = liveTransport();
+    await expect(transport.fetchOrganisationUnits(3)).rejects.toBeInstanceOf(Dhis2Error);
+    await expect(pull()).rejects.toBeInstanceOf(Dhis2Error);
+    expect(requests).toHaveLength(0);
+  });
+
+  it("allows plain http to an instance on this machine", async () => {
+    vi.stubEnv("DHIS2_BASE_URL", "http://localhost:8080");
+    await liveTransport().fetchOrganisationUnits(3);
+    expect(requests[0].origin).toBe("http://localhost:8080");
+  });
+
   it("refuses an outline answer whose units have no id", async () => {
     answer({ organisationUnits: [{ displayName: "Zaria", level: 3 }] });
     await expect(liveTransport().fetchOrganisationUnits(3)).rejects.toBeInstanceOf(Dhis2Error);

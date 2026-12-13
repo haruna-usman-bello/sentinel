@@ -23,6 +23,11 @@ Updated 2026-12-13, after F3.
 - F7 is committed (b6a2e3c). F8 (security headers) is being built.
 - The load stayed at 70 to 170 from other sessions. Tests still passed at about 70, so treat a seed timeout (P2028) as load and re-run once.
 
+## Update 2026-12-13, 09:45
+- F1 to F8 are committed (last: cebb18e F8).
+- F9 (small hardening: cron secret, month range, env Zod with https, CSV cells) is being built, uncommitted.
+- To resume in a fresh session: read this file and BUILD-PLAN.md, check `git status`, and finish F9's checks if its files are in the working tree. Otherwise rebuild F9 from its Fix approach. Then continue with F10.
+
 ## Notes for later items
 - F5 changes the counting window in `signInLockout` (lib/sign-in-throttle.ts). It now runs inside `startPasswordAttempt` under the advisory lock, and its signature takes a transaction client.
 - Plan line "F1's guard is what lets F2 run `migrate reset` safely" (What later items need) is stale. F2 uses `migrate deploy` plus `db seed`, as its own Fix approach says.

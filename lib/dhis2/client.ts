@@ -2,6 +2,8 @@ import "server-only";
 
 import { z } from "zod";
 
+import { isLocalHostname } from "@/lib/db-guard";
+
 import type { OrgUnit } from "./org-units";
 
 import { dhis2Config, dhis2Url } from "./config";
@@ -122,9 +124,17 @@ export function liveTransport(timeoutMs = 30_000): Dhis2Transport {
       "DHIS2 is not configured: set DHIS2_BASE_URL, and either DHIS2_PAT or DHIS2_USERNAME and DHIS2_PASSWORD.",
     );
   }
+  const address = new URL(config.baseUrl);
+  // Plain http would send the credentials in the clear; only this machine is spared.
+  const insecure = address.protocol !== "https:" && !isLocalHostname(address.hostname);
+  // Refused per request, not here, so each caller's catch records it as a failed pull.
+  const refuseInsecure = () => {
+    if (insecure) throw new Dhis2Error("DHIS2_BASE_URL must use https unless it points at this machine");
+  };
   const { authorization } = config;
 
   async function readUnits(params: URLSearchParams): Promise<OrgUnit[]> {
+    refuseInsecure();
     const response = await fetch(dhis2Url(config!, `organisationUnits.json?${params}`), {
       headers: { authorization, accept: "application/json" },
       signal: AbortSignal.timeout(timeoutMs),
@@ -142,6 +152,7 @@ export function liveTransport(timeoutMs = 30_000): Dhis2Transport {
     dataElements: string[],
     period: string,
   ): Promise<DataValue[]> {
+    refuseInsecure();
     const params = new URLSearchParams({ period });
     for (const ou of orgUnits) params.append("orgUnit", ou);
     for (const de of dataElements) params.append("dataElement", de);

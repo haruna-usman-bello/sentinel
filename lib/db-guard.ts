@@ -1,6 +1,11 @@
 /** Hostnames as `new URL().hostname` returns them for a postgres URL. */
 const LOCAL_HOSTS = new Set(["localhost", "127.0.0.1", "[::1]"]);
 
+/** True only for this machine, by exact `new URL().hostname`, so `localhost.evil.com` fails. */
+export function isLocalHostname(hostname: string): boolean {
+  return LOCAL_HOSTS.has(hostname);
+}
+
 /**
  * True only for a database URL that points at this machine. Exact hostname
  * match, so `localhost.evil.com` fails. A `host` or `hostaddr` query parameter
@@ -16,7 +21,7 @@ export function isLocalDatabaseUrl(url: string): boolean {
     return false;
   }
   return (
-    LOCAL_HOSTS.has(parsed.hostname) &&
+    isLocalHostname(parsed.hostname) &&
     !parsed.searchParams.has("host") &&
     !parsed.searchParams.has("hostaddr")
   );

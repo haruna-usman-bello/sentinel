@@ -319,10 +319,12 @@ export function initialsOf(name: string): string {
 /**
  * Rows as CSV. A field holding a comma, a quote or a line break is quoted, its
  * quotes doubled — facility names come from DHIS2 and may hold any of them.
+ * A text cell a spreadsheet would run as a formula gets a leading `'`.
  */
 export function toCsv(rows: (string | number | null | undefined)[][]): string {
   const field = (value: string | number | null | undefined) => {
-    const text = value == null ? "" : String(value);
+    let text = value == null ? "" : String(value);
+    if (typeof value === "string" && /^[=+\-@\t\r]/.test(text)) text = `'${text}`;
     return /[",\r\n]/.test(text) ? `"${text.replace(/"/g, '""')}"` : text;
   };
   return rows.map((row) => row.map(field).join(",")).join("\n");

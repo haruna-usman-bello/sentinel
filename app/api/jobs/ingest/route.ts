@@ -1,5 +1,7 @@
+import { createHash, timingSafeEqual } from "node:crypto";
+
 import { runIngestion } from "@/lib/dhis2/ingest";
-import { monthJustEnded } from "@/lib/domain";
+import { monthJustEnded, monthsBefore } from "@/lib/domain";
 
 /**
  * The scheduled monthly cycle: pull the month's case counts from DHIS2 and
@@ -19,11 +21,17 @@ export const maxDuration = 60;
 /** Prisma needs a real Node runtime, not the edge one. */
 export const runtime = "nodejs";
 
+/** Hashing first gives equal-length buffers, so the compare leaks neither content nor length. */
+function sameSecret(a: string, b: string): boolean {
+  const digest = (value: string) => createHash("sha256").update(value).digest();
+  return timingSafeEqual(digest(a), digest(b));
+}
+
 async function handle(request: Request): Promise<Response> {
   const secret = process.env.CRON_SECRET;
   const provided = request.headers.get("authorization")?.replace(/^Bearer\s+/i, "");
   // Without a secret configured the job is closed rather than open.
-  if (!secret || provided !== secret) {
+  if (!secret || provided == null || !sameSecret(provided, secret)) {
     return Response.json({ error: "Unauthorized" }, { status: 401 });
   }
 
@@ -31,8 +39,12 @@ async function handle(request: Request): Promise<Response> {
   // Ingestion's own default, the newest month already held, would pull that
   // same month every time and never move on to a new one.
   const period = new URL(request.url).searchParams.get("period") ?? monthJustEnded();
-  if (!/^\d{4}-\d{2}$/.test(period)) {
+  if (!/^\d{4}-(0[1-9]|1[0-2])$/.test(period)) {
     return Response.json({ error: "period must be YYYY-MM" }, { status: 400 });
+  }
+  // Later than the current month exactly when the month before it is later than the one just ended.
+  if (monthsBefore(period, 1)[0] > monthJustEnded()) {
+    return Response.json({ error: "period must not be a month still to come" }, { status: 400 });
   }
 
   const run = await runIngestion({ period });

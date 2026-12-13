@@ -327,4 +327,27 @@ describe("a monthly cycle", () => {
       await cleanup(since, period);
     }
   });
+
+  it("records a plain-http remote instance as a failed pull instead of throwing", async () => {
+    const period = await freshPeriod();
+    const since = new Date();
+    await mapToDhis2();
+    vi.stubEnv("DHIS2_BASE_URL", "http://dhis2.example.org");
+    vi.stubEnv("DHIS2_PAT", "d2pat_test");
+    const fetchSpy = vi.fn();
+    vi.stubGlobal("fetch", fetchSpy);
+
+    try {
+      const run = await runIngestion({ period });
+      expect(run.status).toBe("fail");
+      expect(run.note).toMatch(/must use https/);
+      expect(fetchSpy).not.toHaveBeenCalled();
+      const logged = await prisma.ingestRun.findFirst({ orderBy: { at: "desc" } });
+      expect(logged?.status).toBe("fail");
+    } finally {
+      vi.unstubAllEnvs();
+      vi.unstubAllGlobals();
+      await cleanup(since, period);
+    }
+  });
 });

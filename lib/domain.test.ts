@@ -231,6 +231,11 @@ describe("toCsv", () => {
       '"St. Mary\'s Hospital, Zaria","the ""old"" clinic","two\nlines"',
     );
   });
+
+  it("neutralises a text cell a spreadsheet would read as a formula, and leaves numbers alone", () => {
+    expect(toCsv([["=SUM(1)", "\tcmd", "+1", "@x", -5]])).toBe("'=SUM(1),'\tcmd,'+1,'@x,-5");
+    expect(toCsv([["-2+3", "\rx"]])).toBe("'-2+3,\"'\rx\"");
+  });
 });
 
 describe("shortDate", () => {

@@ -1,5 +1,7 @@
 import "server-only";
 
+import { z } from "zod";
+
 /**
  * Where case counts come from. The credentials live in the environment;
  * nothing here reaches the browser except the endpoint's address.
@@ -19,6 +21,22 @@ export interface Dhis2Config {
   version: string | null;
 }
 
+/** An empty variable counts as unset. */
+const blank = (value: string | undefined) => value || undefined;
+
+const Dhis2Env = z.object({
+  // No user:pass@ in the address: it is shown to the administrator in the browser.
+  baseUrl: z.url({ protocol: /^https?$/ }).refine((url) => {
+    // Zod runs this even when the url check failed, so parse without throwing.
+    const parsed = URL.parse(url);
+    return parsed !== null && !parsed.username && !parsed.password;
+  }),
+  version: z.string().regex(/^\d+$/).optional(),
+  token: z.string().optional(),
+  username: z.string().optional(),
+  password: z.string().optional(),
+});
+
 /**
  * DHIS2 supports both a personal access token and a username and password.
  * A token is preferred and is what the DHIS2 documentation recommends for a
@@ -28,18 +46,23 @@ export interface Dhis2Config {
  * it "may be deprecated in future versions", so it is the fallback.
  */
 export function dhis2Config(): Dhis2Config | null {
-  const baseUrl = process.env.DHIS2_BASE_URL?.replace(/\/+$/, "");
-  if (!baseUrl) return null;
+  // A bad value reads as "not configured" rather than throwing, so the screens that show it never crash.
+  const parsed = Dhis2Env.safeParse({
+    baseUrl: blank(process.env.DHIS2_BASE_URL?.trim()),
+    version: blank(process.env.DHIS2_API_VERSION?.trim()),
+    token: blank(process.env.DHIS2_PAT?.trim()),
+    username: blank(process.env.DHIS2_USERNAME),
+    password: blank(process.env.DHIS2_PASSWORD),
+  });
+  if (!parsed.success) return null;
+  const { token, username, password } = parsed.data;
+  const baseUrl = parsed.data.baseUrl.replace(/\/+$/, "");
+  const version = parsed.data.version ?? null;
 
-  const version = process.env.DHIS2_API_VERSION?.trim() || null;
-
-  const token = process.env.DHIS2_PAT?.trim();
   if (token) {
     return { baseUrl, authorization: `ApiToken ${token}`, method: "token", version };
   }
 
-  const username = process.env.DHIS2_USERNAME;
-  const password = process.env.DHIS2_PASSWORD;
   if (username && password) {
     return {
       baseUrl,
