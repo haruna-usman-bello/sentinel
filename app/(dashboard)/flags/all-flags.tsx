@@ -22,6 +22,7 @@ import {
   STATUS_LABEL,
   activeFilterCount,
   applyFilters,
+  initialFilters,
   isOpen,
   monthLong,
   paginate,
@@ -33,11 +34,7 @@ export function AllFlags({ flags: scopedFlags }: { flags: Flag[] }) {
   const params = useSearchParams();
 
   // A drill-down from the national summary or a state's LGA list arrives as a query param.
-  const [filters, setFilters] = useState(() => ({
-    ...EMPTY_FILTERS,
-    state: params.get("state") ?? "all",
-    lga: params.get("lga") ?? "all",
-  }));
+  const [filters, setFilters] = useState(() => initialFilters(params.get("state"), params.get("lga")));
   const [query, setQuery] = useState("");
   const [page, setPage] = useState(1);
   const activeFilters = activeFilterCount(filters);

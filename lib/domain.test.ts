@@ -7,6 +7,7 @@ import {
   detectorMetrics,
   EMPTY_FILTERS,
   formatLevel,
+  initialFilters,
   isFinding,
   isOpen,
   monthJustEnded,
@@ -193,6 +194,16 @@ describe("activeFilterCount", () => {
     expect(activeFilterCount(EMPTY_FILTERS)).toBe(0);
     expect(activeFilterCount({ ...EMPTY_FILTERS, status: "all" })).toBe(1);
     expect(activeFilterCount({ ...EMPTY_FILTERS, state: "Kaduna", lga: "Zaria" })).toBe(2);
+  });
+});
+
+describe("initialFilters", () => {
+  it("opens a plain visit on open flags", () => {
+    expect(initialFilters(null, null)).toEqual(EMPTY_FILTERS);
+  });
+  it("opens a drill-down on any status, so a state with only decided flags is not empty", () => {
+    expect(initialFilters("Kaduna", null)).toEqual({ ...EMPTY_FILTERS, state: "Kaduna", status: "all" });
+    expect(initialFilters(null, "Zaria")).toEqual({ ...EMPTY_FILTERS, lga: "Zaria", status: "all" });
   });
 });
 

@@ -210,6 +210,12 @@ export const EMPTY_FILTERS: FlagFilters = {
   state: "all",
 };
 
+/** A drill-down (a state or LGA param) starts on Any status, so a state with only decided flags is not empty. */
+export function initialFilters(state: string | null, lga: string | null): FlagFilters {
+  if (!state && !lga) return EMPTY_FILTERS;
+  return { ...EMPTY_FILTERS, status: "all", state: state ?? "all", lga: lga ?? "all" };
+}
+
 /** Filters set away from the default, so the default view counts none. */
 export function activeFilterCount(filters: FlagFilters): number {
   return (Object.keys(EMPTY_FILTERS) as (keyof FlagFilters)[]).filter((k) => filters[k] !== EMPTY_FILTERS[k])
