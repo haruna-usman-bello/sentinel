@@ -4,7 +4,7 @@ import { StatusPill } from "@/components/dashboard/badges";
 import { PageBody, PageHeader } from "@/components/dashboard/page-header";
 import { Panel, PanelBody, PanelHeader } from "@/components/dashboard/panel";
 import { Button } from "@/components/ui/button";
-import { isFinding, monthLabel, stampLabel } from "@/lib/domain";
+import { formatLevel, isFinding, monthLabel, stampLabel } from "@/lib/domain";
 import { flagLogs, getFlag } from "@/lib/queries/flags";
 import { viewer } from "@/lib/queries/shared";
 import type { FlagLogEntry } from "@/lib/types";
@@ -30,7 +30,7 @@ export default async function AuditTrailPage(props: PageProps<"/flags/[id]/audit
     to: "pending",
     note:
       flag.type === "statistical"
-        ? `${flag.cases} cases reported, ${flag.z?.toFixed(2)}× the usual variation, above the ${flag.k?.toFixed(1)}× alert level for ${flag.disease}.`
+        ? `${flag.cases} cases reported, ${flag.z == null ? "" : formatLevel(flag.z)} steps of the usual variation, above the ${flag.k == null ? "" : formatLevel(flag.k)} alert level for ${flag.disease}.`
         : `No case count received for ${monthLabel(flag.period)}, after an unbroken reporting history.`,
   };
 

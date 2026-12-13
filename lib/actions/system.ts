@@ -3,7 +3,7 @@
 import { revalidatePath } from "next/cache";
 
 import { runIngestion } from "@/lib/dhis2/ingest";
-import { monthLabel } from "@/lib/domain";
+import { formatLevel, monthLabel } from "@/lib/domain";
 import { prisma } from "@/lib/prisma";
 import { viewer } from "@/lib/queries/shared";
 import { currentSession } from "@/lib/session";
@@ -92,7 +92,7 @@ export async function setAlertLevelAction(input: unknown): Promise<ActionResult>
         stateName: null,
         kind: "config",
         action: "Alert level changed",
-        detail: `${disease} ${previous.alertLevelK.toFixed(1)}× → ${k.toFixed(1)}×`,
+        detail: `${disease} ${formatLevel(previous.alertLevelK)} → ${formatLevel(k)}`,
       },
     }),
   ]);
@@ -100,7 +100,7 @@ export async function setAlertLevelAction(input: unknown): Promise<ActionResult>
   revalidatePath("/", "layout");
   return {
     ok: true,
-    message: `${disease} alert level set to ${k.toFixed(1)}×.`,
+    message: `${disease} alert level set to ${formatLevel(k)}.`,
     description: "It applies at the next detection run.",
   };
 }

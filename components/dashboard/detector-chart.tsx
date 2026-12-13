@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 
-import { detectorMetrics, type DetectorMetrics } from "@/lib/domain";
+import { detectorMetrics, formatLevel, type DetectorMetrics } from "@/lib/domain";
 import type { DetectorSweepRow } from "@/lib/types";
 
 const W = 560;
@@ -46,12 +46,12 @@ export function DetectorChart({
 
   const series = [
     {
-      name: `${selected.k.toFixed(2)}× ${selectedLabel}`,
+      name: `${formatLevel(selected.k)} ${selectedLabel}`,
       color: "var(--chart-1)",
       metrics: selectedMetrics,
     },
     {
-      name: `${alternate.k.toFixed(2)}× ${alternateLabel}`,
+      name: `${formatLevel(alternate.k)} ${alternateLabel}`,
       color: "var(--chart-2)",
       metrics: alternateMetrics,
     },
@@ -64,7 +64,7 @@ export function DetectorChart({
           viewBox={`0 0 ${W} ${H}`}
           className="block h-auto w-full min-w-[440px]"
           role="img"
-          aria-label={`Detector accuracy at ${selected.k.toFixed(2)}× against ${alternate.k.toFixed(2)}×, across precision, recall, F1 and false alarm rate`}
+          aria-label={`Detector accuracy at ${formatLevel(selected.k)} against ${formatLevel(alternate.k)}, across precision, recall, F1 and false alarm rate`}
         >
           {[0, 0.25, 0.5, 0.75, 1].map((v) => (
             <g key={v}>

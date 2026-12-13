@@ -6,6 +6,7 @@ import {
   applyFilters,
   detectorMetrics,
   EMPTY_FILTERS,
+  formatLevel,
   inScope,
   isFinding,
   isOpen,
@@ -31,6 +32,19 @@ import type { Flag } from "@/lib/types";
 const zariaFlag = FLAGS.find((f) => f.facility === "F01")!; // Zaria LGA, Kaduna
 const giwaFlag = FLAGS.find((f) => f.facility === "F03")!; // Giwa LGA, Kaduna
 const edoFlag = FLAGS.find((f) => f.facility === "E01")!; // Edo
+
+describe("formatLevel", () => {
+  it("shows one decimal unless the level needs two, without a times sign", () => {
+    expect(formatLevel(2)).toBe("2.0");
+    expect(formatLevel(2.5)).toBe("2.5");
+    expect(formatLevel(1.25)).toBe("1.25");
+    expect(formatLevel(1.75)).toBe("1.75");
+    expect(formatLevel(2.25)).toBe("2.25");
+    expect(formatLevel(2.999)).toBe("3.0");
+    expect(formatLevel(1.5)).not.toContain("×");
+    expect([2, 2.25, 2.5].some((k) => formatLevel(k).includes("×"))).toBe(false);
+  });
+});
 
 describe("inScope", () => {
   it("lets the national tier see everything", () => {
@@ -149,7 +163,7 @@ describe("movingAverage", () => {
 });
 
 describe("detectorMetrics", () => {
-  it("reproduces the reported figures at the 2.0× alert level", () => {
+  it("reproduces the reported figures at the 2.0 alert level", () => {
     const m = detectorMetrics(EVALUATION.sweep.find((r) => r.selected)!);
     expect(m.precision).toBeCloseTo(0.673, 3);
     expect(m.recall).toBeCloseTo(0.44, 3);

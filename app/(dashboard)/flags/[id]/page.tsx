@@ -18,6 +18,7 @@ import {
 } from "@/components/dashboard/panel";
 import { Button } from "@/components/ui/button";
 import {
+  formatLevel,
   isFinding,
   isOpen,
   monthLabel,
@@ -260,9 +261,9 @@ export default async function FlagDetailPage(props: PageProps<"/flags/[id]">) {
                           },
                           {
                             term: "Above normal by",
-                            value: `${flag.z?.toFixed(2)} × the usual month-to-month variation`,
+                            value: `${flag.z == null ? "" : formatLevel(flag.z)} steps of the usual month-to-month variation`,
                           },
-                          { term: "Alert level", value: `${flag.k?.toFixed(2)} × for ${flag.disease}` },
+                          { term: "Alert level", value: `${flag.k == null ? "" : formatLevel(flag.k)} for ${flag.disease}` },
                         ]}
                       />
                       <p className="text-muted-foreground text-[0.86rem]">

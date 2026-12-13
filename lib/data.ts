@@ -213,7 +213,7 @@ export const NOTIFICATIONS: Notification[] = SEED_NOTIFICATIONS.map((n, i) => ({
 export const ACTIVITY: ActivityEntry[] = [
   { at: "2026-08-05 07:41", actor: "Kaduna State Coordinator", state: "Kaduna", kind: "auth", action: "Signed in", detail: "Session opened from 105.112.x.x" },
   { at: "2026-08-05 06:02", actor: "Detection engine", state: "—", kind: "config", action: "Detection run completed", detail: "240 facility-periods evaluated, 5 new flags raised" },
-  { at: "2026-08-04 16:22", actor: "NCDC National Coordinator", state: "—", kind: "config", action: "Alert level changed", detail: "Measles 2.5× → 2.0×" },
+  { at: "2026-08-04 16:22", actor: "NCDC National Coordinator", state: "—", kind: "config", action: "Alert level changed", detail: "Measles 2.5 → 2.0" },
   { at: "2026-08-04 15:08", actor: "NCDC National Coordinator", state: "Edo", kind: "account", action: "Account created", detail: "Edo State Coordinator (state.edo@example.org)" },
   { at: "2026-08-04 08:55", actor: "Sabon Gari LGA Officer", state: "Kaduna", kind: "flag", action: "Flag status changed", detail: "Sabon Gari PHC / Cholera 2026-08 → investigating" },
   { at: "2026-08-03 11:47", actor: "Kaduna State Coordinator", state: "Kaduna", kind: "account", action: "Password reset issued", detail: "Kudan LGA Officer — one-time link sent by email" },

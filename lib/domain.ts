@@ -56,6 +56,15 @@ export function stampLabel(stamp: string): string {
 }
 
 /**
+ * An alert level k (or a flag's z) as "2.0", or "1.25" when it needs two places.
+ * No "×": the level counts steps of the usual month-to-month variation, not a
+ * multiple of the usual cases.
+ */
+export function formatLevel(k: number): string {
+  return k.toFixed(Math.round(k * 100) % 10 === 0 ? 1 : 2);
+}
+
+/**
  * The reporting month that has most recently ended, in West Africa Time: on
  * 5 November 2026, "2026-10". Nigeria keeps UTC+1 all year round.
  */
