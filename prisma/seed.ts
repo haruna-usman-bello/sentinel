@@ -5,12 +5,15 @@
  *
  *   npx prisma db seed
  */
-import "dotenv/config";
+import { readFileSync } from "node:fs";
+import { resolve } from "node:path";
 
 import { PrismaPg } from "@prisma/adapter-pg";
 import { generateId } from "better-auth";
+import { config, parse } from "dotenv";
 import { hashPassword } from "better-auth/crypto";
 
+import { seedRefusal } from "../lib/db-guard";
 import { recommendLevel } from "../lib/detector/evaluate";
 import { runEvaluation } from "../lib/detector/persist";
 import {
@@ -29,6 +32,25 @@ import {
   caseSeries,
 } from "../lib/data";
 import { PrismaClient } from "../lib/generated/prisma/client";
+
+/** The real ./.env, read directly: config() follows DOTENV_PATH, which .env itself could set. */
+function readDotenvFile(): Record<string, string> {
+  try {
+    return parse(readFileSync(resolve(".env")));
+  } catch (error) {
+    if ((error as NodeJS.ErrnoException).code === "ENOENT") return {};
+    throw error;
+  }
+}
+
+// Load .env before any env read. The seed wipes every table, so refuse anything
+// but a local database unless the shell (not .env) sets SEED_ALLOW_REMOTE=1.
+config();
+const refusal = seedRefusal(process.env, readDotenvFile());
+if (refusal) {
+  console.error(refusal);
+  process.exit(1);
+}
 
 /** Every account in the reference dataset signs in with this until it is changed. */
 const DEFAULT_PASSWORD = process.env.SEED_PASSWORD ?? "password123";

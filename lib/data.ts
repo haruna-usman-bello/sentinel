@@ -37,7 +37,6 @@ export const PERIODS = [
   "2026-03", "2026-04", "2026-05", "2026-06", "2026-07", "2026-08",
 ];
 
-export const CURRENT_PERIOD = "2026-08";
 export const LAST_DETECTION_RUN = "2026-08-05 06:02";
 
 export const DISEASES = ["Cholera", "Measles"];
@@ -213,7 +212,7 @@ export const NOTIFICATIONS: Notification[] = SEED_NOTIFICATIONS.map((n, i) => ({
 export const ACTIVITY: ActivityEntry[] = [
   { at: "2026-08-05 07:41", actor: "Kaduna State Coordinator", state: "Kaduna", kind: "auth", action: "Signed in", detail: "Session opened from 105.112.x.x" },
   { at: "2026-08-05 06:02", actor: "Detection engine", state: "—", kind: "config", action: "Detection run completed", detail: "240 facility-periods evaluated, 5 new flags raised" },
-  { at: "2026-08-04 16:22", actor: "NCDC National Coordinator", state: "—", kind: "config", action: "Alert level changed", detail: "Measles 2.5× → 2.0×" },
+  { at: "2026-08-04 16:22", actor: "NCDC National Coordinator", state: "—", kind: "config", action: "Alert level changed", detail: "Measles 2.5 → 2.0" },
   { at: "2026-08-04 15:08", actor: "NCDC National Coordinator", state: "Edo", kind: "account", action: "Account created", detail: "Edo State Coordinator (state.edo@example.org)" },
   { at: "2026-08-04 08:55", actor: "Sabon Gari LGA Officer", state: "Kaduna", kind: "flag", action: "Flag status changed", detail: "Sabon Gari PHC / Cholera 2026-08 → investigating" },
   { at: "2026-08-03 11:47", actor: "Kaduna State Coordinator", state: "Kaduna", kind: "account", action: "Password reset issued", detail: "Kudan LGA Officer — one-time link sent by email" },
@@ -269,16 +268,6 @@ export const INGEST_RUNS: IngestRun[] = [
   { at: "2026-07-15 06:00", status: "fail", orgUnits: 0, dataElements: 0, periods: 0, records: 0, durationMs: 30000, note: "HTTP 504 from the DHIS2 endpoint after 30s. Retried automatically at 06:15 and succeeded." },
   { at: "2026-07-08 06:00", status: "ok", orgUnits: 10, dataElements: 2, periods: 1, records: 20, durationMs: 1720, note: "" },
 ];
-
-
-export const DHIS2_CONNECTION = {
-  endpoint: "https://play.dhis2.org/api/dataValueSets",
-  auth: "Stored on the server and never shown in the browser",
-  orgUnits: "10 facilities under Kaduna State",
-  dataElements: "Cholera cases, Measles cases (monthly aggregate)",
-  schedule: "Monthly, 5th of the month at 06:00 WAT, followed immediately by a detection run",
-  onFailure: "One automatic retry after 15 minutes, then an alert to the national coordinator",
-};
 
 /**
  * Deterministic monthly series for a facility/disease, so the seeded trend is

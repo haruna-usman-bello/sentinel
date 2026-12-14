@@ -10,12 +10,9 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { setAlertLevelAction } from "@/lib/actions/system";
-import { stampLabel } from "@/lib/domain";
+import { formatLevel, stampLabel } from "@/lib/domain";
 import type { DiseaseThreshold } from "@/lib/types";
 import { alertLevelSchema, fieldErrors } from "@/lib/validation";
-
-/** Levels are shown to two places, as the detector tests them, so 2.00 sits beside 1.25. */
-const level = (k: number) => `${k.toFixed(2)}×`;
 
 function LevelEditor({
   threshold,
@@ -71,7 +68,7 @@ function LevelEditor({
         </div>
         {recommended !== null && Number(k) !== recommended ? (
           <Button type="button" variant="ghost" onClick={() => setK(recommended.toFixed(2))}>
-            Use the recommended {level(recommended)}
+            Use the recommended {formatLevel(recommended)}
           </Button>
         ) : null}
       </div>
@@ -111,7 +108,7 @@ export function AlertLevels({
         <Lead>
           <strong>How far a month must rise above a facility&apos;s usual level before Sentinel flags it.</strong>{" "}
           The level counts in steps of the facility&apos;s usual month-to-month variation, so a lower
-          level catches more outbreaks and raises more flags.
+          level catches more outbreaks and raises more flags. It is not a multiple of the usual cases.
         </Lead>
 
         <ul className="m-0 list-none border-t p-0">
@@ -123,14 +120,14 @@ export function AlertLevels({
                   <div className="flex min-w-0 flex-col gap-1">
                     <span className="flex items-baseline gap-3">
                       <span className="text-[1rem] font-semibold">{t.disease}</span>
-                      <span className="text-[1.25rem] font-bold tracking-[-0.01em]">{level(t.k)}</span>
+                      <span className="text-[1.25rem] font-bold tracking-[-0.01em]">{formatLevel(t.k)}</span>
                     </span>
                     <span className="text-muted-foreground text-[0.86rem]">
                       Set by {t.setBy} on {stampLabel(t.setAt)}. {raised[t.disease] ?? 0} rises flagged so far.
                     </span>
                     {recommended !== null ? (
                       differs ? (
-                        <Status tone="warning">Testing recommends {level(recommended)}</Status>
+                        <Status tone="warning">Testing recommends {formatLevel(recommended)}</Status>
                       ) : (
                         <Status tone="success">Matches the tested recommendation</Status>
                       )

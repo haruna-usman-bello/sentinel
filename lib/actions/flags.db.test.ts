@@ -1,4 +1,4 @@
-import { afterAll, beforeEach, describe, expect, it } from "vitest";
+import { afterAll, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { addFindingAction, transitionFlagAction } from "@/lib/actions/flags";
 import { prisma } from "@/lib/prisma";
@@ -77,6 +77,15 @@ describe("transitionFlagAction", () => {
     expect((await flagAt("F09", "2026-08")).status).toBe("pending");
   });
 
+  it("refuses a flag ID longer than 64 characters, changing nothing", async () => {
+    signedIn.user = await userByEmail("supervisor.kudan@example.org");
+    const logs = await prisma.flagLog.count();
+    const result = await transitionFlagAction({ flagId: "a".repeat(65), to: "investigating", note: "" });
+    expect(result).toMatchObject({ ok: false, error: "Check the form." });
+    expect((await flagAt("F09", "2026-08")).status).toBe("pending");
+    expect(await prisma.flagLog.count()).toBe(logs);
+  });
+
   it("records an officer's investigation in the audit trail and activity log, without broadcasting", async () => {
     signedIn.user = await userByEmail("officer.kudan@example.org");
     const kudan = await flagAt("F09", "2026-08");
@@ -85,6 +94,7 @@ describe("transitionFlagAction", () => {
       const result = await transitionFlagAction({ flagId: kudan.id, to: "investigating", note: "" });
       expect(result.ok).toBe(true);
       expect((await flagAt("F09", "2026-08")).status).toBe("investigating");
+      expect(await prisma.flagLog.count({ where: { flagId: kudan.id } })).toBe(1);
       const log = await prisma.flagLog.findFirst({ where: { flagId: kudan.id }, orderBy: { at: "desc" } });
       expect(log).toMatchObject({ actorName: "Kudan LGA Officer", fromStatus: "pending", toStatus: "investigating" });
       const activity = await prisma.activityLog.findFirst({ where: { kind: "flag" }, orderBy: { at: "desc" } });
@@ -112,6 +122,36 @@ describe("transitionFlagAction", () => {
       expect(sent.find((n) => n.recipientName === "NCDC National Coordinator")?.scopeState).toBeNull();
       expect(sent[0].message).toMatch(/Kudan LGA Supervisor confirmed an outbreak\. Note: Lab confirmed\./);
     } finally {
+      await restore(kudan.id, "pending");
+    }
+  });
+
+  it("refuses a decision on a flag someone else moved on a moment ago, writing no log rows", async () => {
+    signedIn.user = await userByEmail("officer.kudan@example.org");
+    const kudan = await flagAt("F09", "2026-08");
+    // What the officer's page read before a colleague opened the investigation.
+    const stale = await prisma.flag.findFirstOrThrow({
+      where: { id: kudan.id },
+      include: {
+        facility: { select: { name: true, lgaName: true, stateName: true } },
+        disease: { select: { name: true } },
+      },
+    });
+    await prisma.flag.update({ where: { id: kudan.id }, data: { status: "investigating" } });
+    const spy = vi.spyOn(prisma.flag, "findFirst").mockResolvedValueOnce({ ...stale, status: "pending" });
+    const logs = await prisma.flagLog.count();
+    const activity = await prisma.activityLog.count();
+    try {
+      const result = await transitionFlagAction({ flagId: kudan.id, to: "investigating", note: "" });
+      expect(result).toEqual({
+        ok: false,
+        error: "Someone else decided this flag a moment ago. Reload to see their decision.",
+      });
+      expect((await flagAt("F09", "2026-08")).status).toBe("investigating");
+      expect(await prisma.flagLog.count()).toBe(logs);
+      expect(await prisma.activityLog.count()).toBe(activity);
+    } finally {
+      spy.mockRestore();
       await restore(kudan.id, "pending");
     }
   });

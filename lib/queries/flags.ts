@@ -280,7 +280,6 @@ export async function caseSeriesFor(facilityCode: string, disease: string): Prom
   return rows.map((r) => ({ period: r.period, count: r.count }));
 }
 
-/** Alert level in force for a disease. */
 /**
  * Flags in the scope with one of `statuses` — still open, by default — for the
  * sidebar badge. No period filter: a flag is only ever raised for a month that

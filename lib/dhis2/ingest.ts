@@ -3,11 +3,15 @@ import "server-only";
 import { dispatchPending } from "@/lib/alerts/dispatch";
 import { fromDhis2Period, toDhis2Period } from "@/lib/detector/core";
 import { runDetection, type DetectionSummary } from "@/lib/detector/run";
+import { monthJustEnded } from "@/lib/domain";
 import type { IngestStatus } from "@/lib/generated/prisma/client";
 import { prisma } from "@/lib/prisma";
 
 import { Dhis2Error, liveTransport, type Dhis2Transport } from "./client";
 import { dhis2Configured } from "./config";
+
+/** The largest count the database's count column (a 32-bit integer) holds. */
+const MAX_COUNT = 2_147_483_647;
 
 export interface IngestSummary {
   period: string;
@@ -36,8 +40,9 @@ export async function runIngestion(options: {
   transport?: Dhis2Transport;
 } = {}): Promise<IngestSummary> {
   const started = Date.now();
-  const period = options.period ?? (await latestPeriod());
   const transport = options.transport ?? (dhis2Configured() ? liveTransport() : null);
+  // A live pull takes the month just ended; without one, re-run on the newest month held.
+  const period = options.period ?? (transport ? monthJustEnded() : await latestPeriod());
 
   if (!transport) {
     const records = await prisma.caseReport.count({ where: { period } });
@@ -117,9 +122,13 @@ export async function runIngestion(options: {
     });
   }
 
-  // Pairs expected to report: anything that has reported before.
+  // Pairs expected to report: anything that has reported before, for a
+  // disease still linked to DHIS2 (an unlinked one is not asked for).
   const reporting = await prisma.caseReport.findMany({
-    where: { facilityId: { in: facilities.map((f) => f.id) } },
+    where: {
+      facilityId: { in: facilities.map((f) => f.id) },
+      diseaseId: { in: diseases.map((d) => d.id) },
+    },
     distinct: ["facilityId", "diseaseId"],
     select: { facilityId: true, diseaseId: true },
   });
@@ -130,12 +139,15 @@ export async function runIngestion(options: {
     const facilityId = facilityByOrgUnit.get(v.orgUnit);
     const diseaseId = diseaseByElement.get(v.dataElement);
     if (!facilityId || !diseaseId || fromDhis2Period(v.period) !== period) continue;
-    const count = Number.parseInt(v.value, 10);
-    if (Number.isNaN(count)) continue;
+    // Only a whole number of cases the count column can hold ("12" or "12.0", as DHIS2
+    // writes a NUMBER value type); anything else is skipped.
+    if (!/^\d+(\.0+)?$/.test(v.value ?? "")) continue;
+    const count = Number(v.value);
+    if (count > MAX_COUNT) continue;
     // DHIS2 often splits a month's figure by age or sex, one value per part;
     // the month's count is all of them together.
     const key = `${facilityId}/${diseaseId}`;
-    received.set(key, (received.get(key) ?? 0) + count);
+    received.set(key, Math.min(MAX_COUNT, (received.get(key) ?? 0) + count));
   }
 
   const upserts = [...new Set([...expected, ...received.keys()])].map((key) => {

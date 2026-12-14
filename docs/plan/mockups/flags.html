@@ -1,0 +1,75 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Mockup N6: Flags opens on open flags</title>
+<link rel="stylesheet" href="_mock.css">
+</head>
+<body>
+<div class="bar">
+  <b>N6 · Flags (state and national)</b>
+  <button data-v="now">Now</button><button data-v="new" aria-pressed="true">Proposed</button>
+  <span style="width:12px"></span>
+  <button data-w="w390">390px</button><button data-w="w1280" aria-pressed="true">1280px</button>
+</div>
+<p class="note">Dashed outline = what changes. The list opens on open flags (to open plus under investigation), so it matches the menu count. Decided flags are one choice away, in the Status filter that already exists. Open "Filter" to see it.</p>
+
+<div class="frame w1280" id="frame">
+  <nav class="rail">
+    <div>Overview</div><div>Map</div><div class="on">Flags <span class="count">13 open</span></div><div>Reporting</div><div>Situation report</div>
+  </nav>
+  <main>
+    <header class="page"><h1>Flags</h1><span class="period">September 2026 ▾</span></header>
+    <div class="body">
+      <div class="toolbar">
+        <span class="search">Search facility, LGA or disease</span>
+        <button class="btn" id="filterBtn" aria-expanded="false">⚙ Filter</button>
+        <span class="muted v-now" style="margin-left:auto">214 flags</span>
+        <span class="muted v-new changed" style="margin-left:auto">13 open flags</span>
+      </div>
+      <div class="filters" id="filters" hidden>
+        <select aria-label="Filter by status" class="v-now"><option>Any status</option><option>Not opened yet</option><option>Under investigation</option><option>Confirmed</option><option>Closed</option><option>False alarm</option></select>
+        <select aria-label="Filter by status" class="v-new changed" id="status">
+          <option value="open" selected>Open (to open or under investigation)</option>
+          <option>Not opened yet</option><option>Under investigation</option><option>Confirmed</option><option>Closed</option><option>False alarm</option>
+          <option value="any">Any status, decided ones too</option>
+        </select>
+        <select aria-label="Filter by disease"><option>Any disease</option></select>
+        <select aria-label="Filter by state"><option>Any state</option></select>
+      </div>
+
+      <div id="list">
+        <div class="row"><span><b>Tudun Wada PHC</b> · Measles</span><span class="dot warning">Under investigation</span><span class="meta">Zaria LGA, Kaduna · Sep 2026 · 3.1× usual</span></div>
+        <div class="row"><span><b>Wusasa Clinic</b> · Measles</span><span class="dot warning">Not opened yet</span><span class="meta">Zaria LGA, Kaduna · Sep 2026 · no report</span></div>
+        <div class="row v-now"><span><b>Giwa General Hospital</b> · Cholera</span><span class="dot success">Closed</span><span class="meta">Giwa LGA, Kaduna · Aug 2026 · 2.4× usual</span></div>
+        <div class="row v-now"><span><b>Kawo PHC</b> · Measles</span><span class="dot">False alarm</span><span class="meta">Kaduna North LGA · Aug 2026 · 2.1× usual</span></div>
+        <div class="row"><span><b>Sabon Gari Clinic</b> · Measles</span><span class="dot warning">Under investigation</span><span class="meta">Sabon Gari LGA, Kaduna · Aug 2026 · 2.6× usual</span></div>
+        <div class="row v-now"><span><b>Ikara PHC</b> · Measles</span><span class="dot critical">Confirmed</span><span class="meta">Ikara LGA, Kaduna · Jul 2026 · 4.0× usual</span></div>
+      </div>
+      <p class="muted v-new">With no open flags, the list says: “No open flags for September 2026. Choose ‘Any status’ in Filter to see decided ones.”</p>
+    </div>
+  </main>
+</div>
+<script>
+  const q = (s) => document.querySelectorAll(s);
+  function view(v) {
+    q("[data-v]").forEach((b) => b.setAttribute("aria-pressed", b.dataset.v === v));
+    q(".v-now").forEach((e) => (e.hidden = v !== "now"));
+    q(".v-new").forEach((e) => (e.hidden = v !== "new"));
+  }
+  q("[data-v]").forEach((b) => (b.onclick = () => view(b.dataset.v)));
+  q("[data-w]").forEach((b) => (b.onclick = () => {
+    q("[data-w]").forEach((x) => x.setAttribute("aria-pressed", x === b));
+    document.getElementById("frame").className = "frame " + b.dataset.w;
+  }));
+  const fb = document.getElementById("filterBtn");
+  fb.onclick = () => { const f = document.getElementById("filters"); f.hidden = !f.hidden; fb.setAttribute("aria-expanded", !f.hidden); };
+  document.getElementById("status").onchange = (e) => {
+    const any = e.target.value === "any";
+    q("#list .v-now").forEach((r) => (r.hidden = !any));
+    q(".toolbar .v-new")[0].textContent = any ? "214 flags" : "13 open flags";
+  };
+  view("new");
+</script>
+</body>
+</html>

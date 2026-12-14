@@ -6,8 +6,9 @@ import { prisma } from "@/lib/prisma";
 import { notificationScope } from "@/lib/queries/notifications";
 import { viewer } from "@/lib/queries/shared";
 import { currentSession } from "@/lib/session";
+import { recordIdSchema } from "@/lib/validation";
 
-import { SESSION_EXPIRED, type ActionResult } from "./shared";
+import { CHECK_THE_FORM, SESSION_EXPIRED, type ActionResult } from "./shared";
 
 /**
  * Read or not belongs to whoever an alert was addressed to. A coordinator's
@@ -19,13 +20,15 @@ import { SESSION_EXPIRED, type ActionResult } from "./shared";
 /** Marks one of the caller's own alerts read. */
 export async function markNotificationReadAction(id: string): Promise<ActionResult> {
   if (!(await currentSession())) return SESSION_EXPIRED;
+  const parsed = recordIdSchema.safeParse(id);
+  if (!parsed.success) return CHECK_THE_FORM;
   const { user, role, scope } = await viewer();
 
   const where = notificationScope(scope, role.key);
   if (!where) return { ok: false, error: "No notifications are addressed to your role." };
 
   const { count } = await prisma.notification.updateMany({
-    where: { ...where, id, recipientId: user.id, read: false },
+    where: { ...where, id: parsed.data, recipientId: user.id, read: false },
     data: { read: true },
   });
   if (count) revalidatePath("/", "layout");

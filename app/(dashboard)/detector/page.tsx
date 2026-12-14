@@ -14,7 +14,7 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table";
-import { stampLabel } from "@/lib/domain";
+import { formatLevel, stampLabel } from "@/lib/domain";
 import { viewer } from "@/lib/queries/shared";
 import { detectorEvaluation, type DetectorEvaluation, type SweepRow } from "@/lib/queries/system";
 import { cn } from "@/lib/utils";
@@ -42,8 +42,6 @@ export default async function DetectorPage() {
   return <DetectorAccuracy evaluation={evaluation} />;
 }
 
-/** Alert levels are tried in steps of a quarter, so two places say each one exactly. */
-const level = (k: number) => `${k.toFixed(2)}×`;
 const inHundred = (rate: number) => `${Math.round(rate * 100)} in 100`;
 const percent = (rate: number, places = 0) => `${(rate * 100).toFixed(places)}%`;
 
@@ -115,15 +113,15 @@ function DetectorAccuracy({ evaluation }: { evaluation: DetectorEvaluation }) {
                 : "A higher alert level would raise fewer false alarms"}
             </h2>
             <p className="text-muted-foreground max-w-[66ch] text-[0.95rem]">
-              In testing, the recommended level of {level(recommended.k)} caught {inHundred(recommended.recall)}{" "}
-              known outbreaks. Today&apos;s level of {level(current.k)} caught {inHundred(current.recall)}.{" "}
+              In testing, the recommended level of {formatLevel(recommended.k)} caught {inHundred(recommended.recall)}{" "}
+              known outbreaks. Today&apos;s level of {formatLevel(current.k)} caught {inHundred(current.recall)}.{" "}
               {extraFlags > 0
                 ? `The cost is about ${extraFlags.toFixed(1)} more flags for every 100 facility-months.`
                 : `It would also raise about ${Math.abs(extraFlags).toFixed(1)} fewer flags for every 100 facility-months.`}
             </p>
             <div className="flex flex-col gap-3">
-              <CompareRow row={current} title={`Today, ${level(current.k)}`} note={sameLevel.join(" and ")} />
-              <CompareRow row={recommended} title={`Recommended, ${level(recommended.k)}`} note="Best balance in testing" emphasis />
+              <CompareRow row={current} title={`Today, ${formatLevel(current.k)}`} note={sameLevel.join(" and ")} />
+              <CompareRow row={recommended} title={`Recommended, ${formatLevel(recommended.k)}`} note="Best balance in testing" emphasis />
             </div>
             <div>
               <Button asChild>
@@ -133,7 +131,7 @@ function DetectorAccuracy({ evaluation }: { evaluation: DetectorEvaluation }) {
           </section>
         ) : (
           <Lead>
-            <strong>The detector runs at the level testing recommends, {level(recommended.k)}.</strong> At
+            <strong>The detector runs at the level testing recommends, {formatLevel(recommended.k)}.</strong> At
             that level it caught {inHundred(recommended.recall)} known outbreaks, with about{" "}
             {recommended.projected.flagsPer100.toFixed(1)} flags for every 100 facility-months.
           </Lead>
@@ -159,7 +157,7 @@ function DetectorAccuracy({ evaluation }: { evaluation: DetectorEvaluation }) {
                     return (
                       <TableRow key={row.k} className={row.selected ? "bg-brand-soft/60 font-semibold" : undefined}>
                         <TableCell>
-                          {level(row.k)}
+                          {formatLevel(row.k)}
                           {row.selected ? <Tag className="ml-2 font-normal">recommended</Tag> : null}
                           {isSet ? <Tag className="ml-2 font-normal">in use</Tag> : null}
                         </TableCell>
@@ -191,7 +189,7 @@ function DetectorAccuracy({ evaluation }: { evaluation: DetectorEvaluation }) {
                     <TableHead>Size of rise</TableHead>
                     {sweep.map((row) => (
                       <TableHead key={row.k}>
-                        {level(row.k)}
+                        {formatLevel(row.k)}
                         {row.selected ? <span className="text-brand"> recommended</span> : null}
                       </TableHead>
                     ))}
@@ -233,7 +231,7 @@ function DetectorAccuracy({ evaluation }: { evaluation: DetectorEvaluation }) {
             </div>
           </Disclosure>
 
-          <Disclosure title={`${level(recommended.k)} against ${level(comparison.k)} in detail`}>
+          <Disclosure title={`${formatLevel(recommended.k)} against ${formatLevel(comparison.k)} in detail`}>
             <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
               <DetectorChart
                 selected={recommended}
@@ -242,7 +240,7 @@ function DetectorAccuracy({ evaluation }: { evaluation: DetectorEvaluation }) {
                 alternateLabel={comparisonLabel}
               />
               <div className="flex flex-col gap-3">
-                <h3 className="text-[0.95rem] font-semibold">Every judged month at {level(recommended.k)}</h3>
+                <h3 className="text-[0.95rem] font-semibold">Every judged month at {formatLevel(recommended.k)}</h3>
                 <div className="bg-border grid max-w-[420px] grid-cols-[auto_1fr_1fr] gap-px overflow-hidden rounded-lg border text-[0.84rem]">
                   <div className="bg-secondary px-3 py-2.5" />
                   <div className="bg-secondary text-muted-foreground px-3 py-2.5 text-[0.8rem] font-medium">Flagged</div>

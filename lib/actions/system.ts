@@ -3,7 +3,7 @@
 import { revalidatePath } from "next/cache";
 
 import { runIngestion } from "@/lib/dhis2/ingest";
-import { monthLabel } from "@/lib/domain";
+import { formatLevel, monthLabel } from "@/lib/domain";
 import { prisma } from "@/lib/prisma";
 import { viewer } from "@/lib/queries/shared";
 import { currentSession } from "@/lib/session";
@@ -13,8 +13,9 @@ import { alertLevelSchema, fieldErrors } from "@/lib/validation";
 import { SESSION_EXPIRED, type ActionResult } from "./shared";
 
 /**
- * Pulls the current month from DHIS2 (or, without a live instance, skips the
- * pull) and re-runs detection, then reports what happened. Available to the
+ * Pulls the month just ended from DHIS2 and runs detection on it; without a
+ * live instance, skips the pull and re-runs detection on the newest month
+ * held. Then reports what happened. Available to the
  * coordinators, who are waiting on the result, and to the administrator; the
  * run itself is recorded under the requester's name.
  */
@@ -91,7 +92,7 @@ export async function setAlertLevelAction(input: unknown): Promise<ActionResult>
         stateName: null,
         kind: "config",
         action: "Alert level changed",
-        detail: `${disease} ${previous.alertLevelK.toFixed(1)}× → ${k.toFixed(1)}×`,
+        detail: `${disease} ${formatLevel(previous.alertLevelK)} → ${formatLevel(k)}`,
       },
     }),
   ]);
@@ -99,7 +100,7 @@ export async function setAlertLevelAction(input: unknown): Promise<ActionResult>
   revalidatePath("/", "layout");
   return {
     ok: true,
-    message: `${disease} alert level set to ${k.toFixed(1)}×.`,
+    message: `${disease} alert level set to ${formatLevel(k)}.`,
     description: "It applies at the next detection run.",
   };
 }

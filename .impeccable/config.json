@@ -1,0 +1,17 @@
+{
+  "detector": {
+    "ignoreRules": [],
+    "ignoreFiles": [],
+    "ignoreValues": [
+      {
+        "rule": "flat-type-hierarchy",
+        "value": "*",
+        "files": [
+          "docs/plan/mockups/account-confirm.html"
+        ],
+        "createdAt": "2026-12-12T22:44:39.192Z",
+        "reason": "Claude: mockup copies the shipped shadcn Dialog type sizes (docs/design/DESIGN.md); F20 adds a confirmation, not a new type scale"
+      }
+    ]
+  }
+}

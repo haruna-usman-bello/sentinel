@@ -1,8 +1,9 @@
 import { afterAll, describe, expect, it, vi } from "vitest";
 
 import { runIngestion } from "@/lib/dhis2/ingest";
-import { fixtureTransport, type DataValue } from "@/lib/dhis2/client";
+import { fixtureTransport, type DataValue, type Dhis2Transport } from "@/lib/dhis2/client";
 import { runDetection } from "@/lib/detector/run";
+import { monthJustEnded } from "@/lib/domain";
 import { prisma } from "@/lib/prisma";
 
 /**
@@ -176,6 +177,30 @@ describe("a monthly cycle", () => {
     }
   });
 
+  it("does not expect a report for a disease no longer linked to DHIS2", async () => {
+    const period = await freshPeriod();
+    const since = new Date();
+    await mapToDhis2();
+    // Measles has past reports at these facilities, but is now unlinked.
+    await prisma.disease.update({ where: { name: "Measles" }, data: { dhis2DataElement: null } });
+    const dhis2Period = period.replace("-", "");
+
+    try {
+      await runIngestion({
+        period,
+        transport: fixtureTransport([
+          { orgUnit: "OU_F01", dataElement: "DE_CHOL", period: dhis2Period, value: "9" },
+        ]),
+      });
+
+      const measles = { period, disease: { name: "Measles" } };
+      expect(await prisma.caseReport.count({ where: measles })).toBe(0);
+      expect(await prisma.flag.count({ where: measles })).toBe(0);
+    } finally {
+      await cleanup(since, period); // unmaps every facility and disease, as the seed left them
+    }
+  });
+
   it("adds up a month DHIS2 splits by age or sex", async () => {
     const period = await freshPeriod();
     const since = new Date();
@@ -200,6 +225,71 @@ describe("a monthly cycle", () => {
         where: { period, facility: { code: "F01" }, type: "statistical" },
       });
       expect(flag.cases).toBe(58);
+    } finally {
+      await cleanup(since, period);
+    }
+  });
+
+  it("skips a negative count rather than storing or adding it", async () => {
+    const period = await freshPeriod();
+    const since = new Date();
+    await mapToDhis2();
+    const dhis2Period = period.replace("-", "");
+
+    try {
+      await runIngestion({
+        period,
+        transport: fixtureTransport([
+          { orgUnit: "OU_F01", dataElement: "DE_CHOL", period: dhis2Period, value: "20", categoryOptionCombo: "UNDER_5" },
+          { orgUnit: "OU_F01", dataElement: "DE_CHOL", period: dhis2Period, value: "-3", categoryOptionCombo: "5_AND_OVER" },
+          { orgUnit: "OU_F05", dataElement: "DE_MEAS", period: dhis2Period, value: "-4" },
+        ]),
+      });
+
+      const stored = await prisma.caseReport.findFirstOrThrow({
+        where: { period, facility: { code: "F01" }, disease: { name: "Cholera" } },
+      });
+      expect(stored.count).toBe(20);
+      expect(await prisma.caseReport.count({ where: { period, count: { lt: 0 } } })).toBe(0);
+    } finally {
+      await cleanup(since, period);
+    }
+  });
+
+  it("keeps a whole number written as 12.0 and skips a value that is not a whole number, is missing, or is too large to store", async () => {
+    const period = await freshPeriod();
+    const since = new Date();
+    await mapToDhis2();
+    const dhis2Period = period.replace("-", "");
+    const part = (value: string | null, categoryOptionCombo: string): DataValue => ({
+      orgUnit: "OU_F01", dataElement: "DE_CHOL", period: dhis2Period, value, categoryOptionCombo,
+    });
+
+    try {
+      const run = await runIngestion({
+        period,
+        transport: fixtureTransport([
+          part("20", "A"),
+          part(null, "B"), // a comment with no figure
+          part("12abc", "C"),
+          part("3.9", "D"),
+          part("12.0", "F"), // a whole number from a DHIS2 NUMBER value type
+          part("2147483648", "E"), // one above the largest count the database holds
+          { orgUnit: "OU_F05", dataElement: "DE_CHOL", period: dhis2Period, value: "2147483647", categoryOptionCombo: "A" },
+          { orgUnit: "OU_F05", dataElement: "DE_CHOL", period: dhis2Period, value: "5", categoryOptionCombo: "B" },
+        ]),
+      });
+      expect(run.status).not.toBe("fail");
+
+      const stored = await prisma.caseReport.findFirstOrThrow({
+        where: { period, facility: { code: "F01" }, disease: { name: "Cholera" } },
+      });
+      expect(stored.count).toBe(32);
+      // A total past the largest count is held at it, not lost with the whole pull.
+      const capped = await prisma.caseReport.findFirstOrThrow({
+        where: { period, facility: { code: "F05" }, disease: { name: "Cholera" } },
+      });
+      expect(capped.count).toBe(2147483647);
     } finally {
       await cleanup(since, period);
     }
@@ -261,6 +351,80 @@ describe("a monthly cycle", () => {
       expect(logged?.status).toBe("fail");
     } finally {
       await cleanup(since, period);
+    }
+  });
+
+  it("records a plain-http remote instance as a failed pull instead of throwing", async () => {
+    const period = await freshPeriod();
+    const since = new Date();
+    await mapToDhis2();
+    vi.stubEnv("DHIS2_BASE_URL", "http://dhis2.example.org");
+    vi.stubEnv("DHIS2_PAT", "d2pat_test");
+    const fetchSpy = vi.fn();
+    vi.stubGlobal("fetch", fetchSpy);
+
+    try {
+      const run = await runIngestion({ period });
+      expect(run.status).toBe("fail");
+      expect(run.note).toMatch(/must use https/);
+      expect(fetchSpy).not.toHaveBeenCalled();
+      const logged = await prisma.ingestRun.findFirst({ orderBy: { at: "desc" } });
+      expect(logged?.status).toBe("fail");
+    } finally {
+      vi.unstubAllEnvs();
+      vi.unstubAllGlobals();
+      await cleanup(since, period);
+    }
+  });
+
+  it("pulls the month just ended when DHIS2 is connected and no month is named", async () => {
+    const since = new Date();
+    await mapToDhis2();
+    // The pull fails after the period is asked for, so nothing is written for that month.
+    const fetchDataValueSet = vi.fn<Dhis2Transport["fetchDataValueSet"]>(async () => {
+      throw new Error("connect ETIMEDOUT");
+    });
+
+    try {
+      const run = await runIngestion({
+        transport: {
+          ...fixtureTransport([]),
+          fetchDataValueSet,
+        },
+      });
+
+      expect(run.period).toBe(monthJustEnded());
+      expect(fetchDataValueSet).toHaveBeenCalledOnce();
+      expect(fetchDataValueSet.mock.calls[0][0].period).toBe(monthJustEnded().replace("-", ""));
+    } finally {
+      await cleanup(since, monthJustEnded());
+    }
+  });
+
+  it("re-runs detection on the newest month held when DHIS2 is not connected", async () => {
+    const since = new Date();
+    vi.stubEnv("DHIS2_BASE_URL", "");
+    const newest = await prisma.caseReport.findFirstOrThrow({
+      orderBy: { period: "desc" },
+      select: { period: true },
+    });
+
+    try {
+      const run = await runIngestion();
+
+      expect(run.period).toBe(newest.period);
+      expect(run.status).toBe("warn");
+      expect(run.detection).not.toBeNull();
+      const logged = await prisma.ingestRun.findFirstOrThrow({ orderBy: { at: "desc" } });
+      expect(logged.note).toContain(`already held for ${newest.period}`);
+    } finally {
+      vi.unstubAllEnvs();
+      // Only what this run raised: the seed's own flags for that month stay.
+      await prisma.flagLog.deleteMany({ where: { flag: { raisedAt: { gte: since } } } });
+      await prisma.flag.deleteMany({ where: { raisedAt: { gte: since } } });
+      await prisma.notification.deleteMany({ where: { at: { gte: since } } });
+      await prisma.activityLog.deleteMany({ where: { at: { gte: since } } });
+      await prisma.ingestRun.deleteMany({ where: { at: { gte: since } } });
     }
   });
 });

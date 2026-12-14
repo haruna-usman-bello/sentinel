@@ -9,11 +9,10 @@ import type { Notification, Role, Scope } from "@/lib/types";
 import { formatStamp } from "./shared";
 
 /**
- * Prisma `where` for the dispatches a role oversees, matching
- * `scopedNotifications` in lib/domain.ts: national sees every dispatch, a
- * state coordinator everything sent within the state, an LGA role only what
- * was addressed to their LGA, and the administrator nothing. Null means
- * nothing.
+ * Prisma `where` for the dispatches a role oversees: national sees every
+ * dispatch, a state coordinator everything sent within the state, an LGA role
+ * only what was addressed to their LGA, and the administrator nothing. Null
+ * means nothing.
  */
 export function notificationScope(scope: Scope, role: Role): Prisma.NotificationWhereInput | null {
   if (role === "national") return {};

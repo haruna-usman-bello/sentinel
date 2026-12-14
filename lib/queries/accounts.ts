@@ -35,12 +35,13 @@ export function toAccount(u: UserRow): AccountRecord {
 
 /**
  * Prisma `where` for the accounts a role administers: the administrator
- * every account, a state coordinator those posted in their state. Null for
- * a role that administers none.
+ * every account, a state coordinator the officers and supervisors posted in
+ * their state (never a peer coordinator, nor themselves). Null for a role
+ * that administers none.
  */
 export function accountScope(scope: Scope, role: Role): Prisma.UserWhereInput | null {
   if (role === "sysadmin") return {};
-  if (role === "state" && scope.state) return { stateName: scope.state };
+  if (role === "state" && scope.state) return { stateName: scope.state, role: { in: ["officer", "supervisor"] } };
   return null;
 }
 

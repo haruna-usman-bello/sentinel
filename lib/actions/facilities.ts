@@ -10,8 +10,9 @@ import {
 import { applyImport, previewFacilityImport } from "@/lib/facilities/import";
 import { viewer } from "@/lib/queries/shared";
 import { currentSession } from "@/lib/session";
+import { facilityImportSchema, levelMapSchema } from "@/lib/validation";
 
-import { SESSION_EXPIRED, type ActionResult } from "./shared";
+import { CHECK_THE_FORM, SESSION_EXPIRED, type ActionResult } from "./shared";
 
 /**
  * The only two facility-register operations the browser can reach. Everything
@@ -36,7 +37,9 @@ export async function previewFacilityImportAction(
   if (user === undefined) {
     return { ok: false, error: "Only the system administrator imports the facility register." };
   }
-  return previewFacilityImport(levels);
+  const parsed = levelMapSchema.safeParse(levels);
+  if (!parsed.success) return CHECK_THE_FORM;
+  return previewFacilityImport(parsed.data);
 }
 
 export async function importFacilitiesAction(
@@ -48,5 +51,7 @@ export async function importFacilitiesAction(
   if (user === undefined) {
     return { ok: false, error: "Only the system administrator imports the facility register." };
   }
-  return applyImport(rows, { id: user.id, name: user.name }, { lgas });
+  const parsed = facilityImportSchema.safeParse({ rows, lgas });
+  if (!parsed.success) return CHECK_THE_FORM;
+  return applyImport(parsed.data.rows, { id: user.id, name: user.name }, { lgas: parsed.data.lgas });
 }

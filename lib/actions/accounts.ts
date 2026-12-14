@@ -12,16 +12,18 @@ import { accountScope } from "@/lib/queries/accounts";
 import { alertRouteFor } from "@/lib/queries/notifications";
 import { viewer } from "@/lib/queries/shared";
 import { currentSession } from "@/lib/session";
+import { forgetPasswordAttempt, forwardedFor, lockedMessage, startPasswordAttempt } from "@/lib/sign-in-throttle";
 import type { Role } from "@/lib/types";
 import {
   changePasswordSchema,
   createAccountSchema,
   fieldErrors,
   ownPhoneSchema,
+  recordIdSchema,
   updateAccountSchema,
 } from "@/lib/validation";
 
-import { SESSION_EXPIRED, type ActionResult } from "./shared";
+import { CHECK_THE_FORM, SESSION_EXPIRED, type ActionResult } from "./shared";
 
 /** One-time credential handed to the administrator to pass on; it is never stored in clear. */
 const temporaryPassword = () =>
@@ -197,13 +199,21 @@ export async function updateOwnPhoneAction(input: unknown): Promise<ActionResult
   if (!parsed.success) {
     return { ok: false, error: "Check the form.", fieldErrors: fieldErrors(parsed.error) };
   }
+  // The current-password check shares the sign-in lockout, so a stolen session cannot guess the password.
+  const requestHeaders = await headers();
+  const attempt = await startPasswordAttempt(user.email, forwardedFor(requestHeaders));
+  if (attempt.locked) return { ok: false, error: lockedMessage(attempt.minutesLeft, "this account") };
+  let wrongPassword = false;
   try {
-    await auth.api.verifyPassword({ body: { password: parsed.data.password }, headers: await headers() });
+    await auth.api.verifyPassword({ body: { password: parsed.data.password }, headers: requestHeaders });
   } catch (error) {
     if (error instanceof APIError) {
+      wrongPassword = true;
       return { ok: false, error: "Check the form.", fieldErrors: { password: "That is not your current password." } };
     }
     throw error;
+  } finally {
+    if (!wrongPassword) await forgetPasswordAttempt(attempt.attemptId);
   }
 
   const phone = parsed.data.phone;
@@ -259,9 +269,11 @@ export async function signOutOtherSessionsAction(): Promise<ActionResult> {
  */
 export async function toggleAccountAction(accountId: string): Promise<ActionResult> {
   if (!(await currentSession())) return SESSION_EXPIRED;
+  const id = recordIdSchema.safeParse(accountId);
+  if (!id.success) return CHECK_THE_FORM;
   const { user, scope } = await viewer();
 
-  const target = await administered(accountId);
+  const target = await administered(id.data);
   if (!target) return { ok: false, error: "That account is not yours to manage." };
   if (target.id === user.id) return { ok: false, error: "You cannot deactivate your own account." };
 
@@ -291,9 +303,11 @@ export async function resetAccountPasswordAction(
   accountId: string,
 ): Promise<ActionResult & { temporaryPassword?: string }> {
   if (!(await currentSession())) return SESSION_EXPIRED;
+  const id = recordIdSchema.safeParse(accountId);
+  if (!id.success) return CHECK_THE_FORM;
   const { user, scope } = await viewer();
 
-  const target = await administered(accountId);
+  const target = await administered(id.data);
   if (!target) return { ok: false, error: "That account is not yours to manage." };
 
   const password = temporaryPassword();
@@ -325,6 +339,11 @@ export async function changePasswordAction(input: unknown): Promise<ActionResult
     return { ok: false, error: "Check the form.", fieldErrors: fieldErrors(parsed.error) };
   }
 
+  // Shares the sign-in lockout, as the phone change does.
+  const requestHeaders = await headers();
+  const attempt = await startPasswordAttempt(user.email, forwardedFor(requestHeaders));
+  if (attempt.locked) return { ok: false, error: lockedMessage(attempt.minutesLeft, "this account") };
+  let wrongPassword = false;
   try {
     await auth.api.changePassword({
       body: {
@@ -332,10 +351,13 @@ export async function changePasswordAction(input: unknown): Promise<ActionResult
         newPassword: parsed.data.next,
         revokeOtherSessions: true,
       },
-      headers: await headers(),
+      headers: requestHeaders,
     });
   } catch (error) {
     if (error instanceof APIError) {
+      // Only a wrong current password counts towards the lockout; any other refusal is not a guess.
+      wrongPassword = error.body?.code === "INVALID_PASSWORD";
+      if (!wrongPassword) return { ok: false, error: "Your password was not changed. Sign in again and try once more." };
       return {
         ok: false,
         error: "Check the form.",
@@ -343,6 +365,8 @@ export async function changePasswordAction(input: unknown): Promise<ActionResult
       };
     }
     throw error;
+  } finally {
+    if (!wrongPassword) await forgetPasswordAttempt(attempt.attemptId);
   }
 
   await prisma.activityLog.create({

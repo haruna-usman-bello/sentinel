@@ -1,4 +1,5 @@
 import { RoleGate } from "@/components/dashboard/role-gate";
+import { reportFlags } from "@/lib/domain";
 import { confirmedOutbreaks, listFlags } from "@/lib/queries/flags";
 import { resolvePeriod } from "@/lib/queries/periods";
 import { viewer } from "@/lib/queries/shared";
@@ -18,5 +19,5 @@ export default async function ExportPage(props: PageProps<"/export">) {
     confirmedOutbreaks(scope, period, null),
   ]);
 
-  return <SituationReport flags={flags} outbreaks={outbreaks} />;
+  return <SituationReport {...reportFlags(flags, outbreaks, period)} />;
 }

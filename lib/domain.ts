@@ -4,10 +4,7 @@ import type {
   Flag,
   FlagLogEntry,
   FlagStatus,
-  Notification,
-  Role,
   RoleDefinition,
-  Scope,
 } from "@/lib/types";
 
 const MONTHS = [
@@ -25,6 +22,21 @@ export function monthLong(period: string): string {
   return `${MONTHS[Number(period.slice(5)) - 1]} ${period.slice(0, 4)}`;
 }
 
+/** What a screen says in place of an all-clear when no report arrived for the month. */
+export function noReportsYet(period: string, where?: string): string {
+  return `No reports have arrived for ${monthLong(period)}${where ? ` ${where}` : ""} yet, so there is nothing to judge.`;
+}
+
+/**
+ * Where a month's reporting stands: some reports were owed ("owed", even if none
+ * arrived), reports arrived but none was owed yet ("not_due"), or no report
+ * arrived and none was owed ("none").
+ */
+export function monthState(arrived: boolean, expected: number): "none" | "not_due" | "owed" {
+  if (expected) return "owed";
+  return arrived ? "not_due" : "none";
+}
+
 /** "2026-08" → "Aug 26", for dense axis ticks. */
 export function monthTick(period: string): string {
   return `${MONTHS[Number(period.slice(5)) - 1].slice(0, 3)} ${period.slice(2, 4)}`;
@@ -39,6 +51,15 @@ export function shortDate(stamp: string): string {
 export function stampLabel(stamp: string): string {
   const day = `${shortDate(stamp)} ${stamp.slice(0, 4)}`;
   return stamp.length > 10 ? `${day} at ${stamp.slice(11, 16)}` : day;
+}
+
+/**
+ * An alert level k (or a flag's z) as "2.0", or "1.25" when it needs two places.
+ * No "×": the level counts steps of the usual month-to-month variation, not a
+ * multiple of the usual cases.
+ */
+export function formatLevel(k: number): string {
+  return k.toFixed(Math.round(k * 100) % 10 === 0 ? 1 : 2);
 }
 
 /**
@@ -113,20 +134,57 @@ export function isOpen(flag: Flag): boolean {
   return flag.status === "pending" || flag.status === "investigating";
 }
 
-export function inScope(flag: Flag, scope: Scope): boolean {
-  if (scope.none) return false;
-  if (scope.state && flag.state !== scope.state) return false;
-  if (scope.lga && flag.lga !== scope.lga) return false;
-  return true;
+/**
+ * What the monthly situation report covers: the flags raised for `period`,
+ * earlier flags still open (carried forward), and the outbreaks confirmed for
+ * the month plus earlier ones still open. `flags` and `outbreaks` may reach back
+ * before `period`; nothing after it is expected.
+ */
+export function reportFlags<O extends { flag: Flag; closedOn: string | null }>(
+  flags: Flag[],
+  outbreaks: O[],
+  period: string,
+): { flags: Flag[]; carried: Flag[]; outbreaks: O[] } {
+  return {
+    flags: flags.filter((f) => f.period === period),
+    carried: flags.filter((f) => f.period < period && isOpen(f)),
+    // isOpen leaves out confirmed flags, so an open outbreak is confirmed and never closed.
+    outbreaks: outbreaks.filter(
+      (o) => o.flag.period === period || (o.flag.status === "confirmed" && !o.closedOn),
+    ),
+  };
 }
 
-/**
- * The app shows the system as it stood at the selected reporting period:
- * a flag raised after that month is not yet in view.
- */
-export function visibleFlags(flags: Flag[], scope: Scope, period: string): Flag[] {
-  // "YYYY-MM" orders lexically, so no lookup table is needed.
-  return flags.filter((f) => inScope(f, scope) && f.period <= period);
+/** The situation report's summary paragraph, worded for zero, one and many. */
+export function reportSummary(
+  c: { signals: number; open: number; carried: number; monthOutbreaks: number; earlierOutbreaks: number; silent: number },
+  area: string,
+  month: string,
+): string {
+  const open =
+    c.signals === 1 ? (c.open ? "it is still open" : "it is no longer open")
+    : c.open === 0 ? "none is still open"
+    : `${c.open} of them ${c.open === 1 ? "remains" : "remain"} open`;
+  const signals =
+    c.signals === 0
+      ? `No signal was raised in ${area} for ${month}.`
+      : `${c.signals} ${c.signals === 1 ? "signal was" : "signals were"} raised in ${area} for ${month}, and ${open}.`;
+  const carried =
+    c.carried === 0 ? null
+    : `${c.carried} more ${c.carried === 1 ? "flag" : "flags"} from earlier months ${c.carried === 1 ? "is" : "are"} still open.`;
+  const confirmed =
+    c.monthOutbreaks === 0 ? "No outbreak was confirmed"
+    : `${c.monthOutbreaks} ${c.monthOutbreaks === 1 ? "outbreak was" : "outbreaks were"} confirmed`;
+  const earlier =
+    c.earlierOutbreaks === 0 ? "no earlier outbreak is"
+    : `${c.earlierOutbreaks} earlier ${c.earlierOutbreaks === 1 ? "outbreak is" : "outbreaks are"}`;
+  const silent =
+    c.silent === 0
+      ? `No facility was flagged for a missing report for ${month}.`
+      : `${c.silent} ${c.silent === 1 ? "facility" : "facilities"} did not submit an expected report for ${month}.`;
+  return [signals, carried, `${confirmed} this month, and ${earlier} still open.`, silent]
+    .filter(Boolean)
+    .join(" ");
 }
 
 export function matchesQuery(flag: Flag, query: string): boolean {
@@ -145,18 +203,32 @@ export interface FlagFilters {
   state: string;
 }
 
+/** The default view: open flags only (status "open"); "all" is Any status, decided ones too. */
 export const EMPTY_FILTERS: FlagFilters = {
   disease: "all",
-  status: "all",
+  status: "open",
   lga: "all",
   state: "all",
 };
+
+/** A drill-down (a state or LGA param) starts on Any status, so a state with only decided flags is not empty. */
+export function initialFilters(state: string | null, lga: string | null): FlagFilters {
+  if (!state && !lga) return EMPTY_FILTERS;
+  return { ...EMPTY_FILTERS, status: "all", state: state ?? "all", lga: lga ?? "all" };
+}
+
+/** Filters set away from the default, so the default view counts none. */
+export function activeFilterCount(filters: FlagFilters): number {
+  return (Object.keys(EMPTY_FILTERS) as (keyof FlagFilters)[]).filter((k) => filters[k] !== EMPTY_FILTERS[k])
+    .length;
+}
 
 export function applyFilters(flags: Flag[], filters: FlagFilters, query: string): Flag[] {
   return flags.filter(
     (f) =>
       (filters.disease === "all" || f.disease === filters.disease) &&
-      (filters.status === "all" || f.status === filters.status) &&
+      (filters.status === "all" ||
+        (filters.status === "open" ? isOpen(f) : f.status === filters.status)) &&
       (filters.lga === "all" || f.lga === filters.lga) &&
       (filters.state === "all" || f.state === filters.state) &&
       matchesQuery(f, query),
@@ -205,22 +277,6 @@ export function detectorMetrics(row: DetectorSweepRow): DetectorMetrics {
   const f1 = precision + recall ? (2 * precision * recall) / (precision + recall) : 0;
   const fpr = row.fp / (row.fp + row.tn || 1);
   return { precision, recall, f1, fpr };
-}
-
-/** Notifications a user is addressed by, resolved the way the dispatcher does. */
-export function scopedNotifications(
-  notifications: Notification[],
-  scope: Scope,
-  role: Role,
-): Notification[] {
-  if (role === "national") return notifications;
-  if (scope.none) return [];
-  return notifications.filter((n) => {
-    if (scope.state && n.scope.state && n.scope.state !== scope.state) return false;
-    if (scope.state && !n.scope.state) return false; // national-only dispatches
-    if (scope.lga) return n.scope.lga === scope.lga;
-    return true;
-  });
 }
 
 /**
@@ -319,10 +375,12 @@ export function initialsOf(name: string): string {
 /**
  * Rows as CSV. A field holding a comma, a quote or a line break is quoted, its
  * quotes doubled — facility names come from DHIS2 and may hold any of them.
+ * A text cell a spreadsheet would run as a formula gets a leading `'`.
  */
 export function toCsv(rows: (string | number | null | undefined)[][]): string {
   const field = (value: string | number | null | undefined) => {
-    const text = value == null ? "" : String(value);
+    let text = value == null ? "" : String(value);
+    if (typeof value === "string" && /^[=+\-@\t\r]/.test(text)) text = `'${text}`;
     return /[",\r\n]/.test(text) ? `"${text.replace(/"/g, '""')}"` : text;
   };
   return rows.map((row) => row.map(field).join(",")).join("\n");

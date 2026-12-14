@@ -1,0 +1,69 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Mockup N21: Confirm before reset or deactivate</title>
+<link rel="stylesheet" href="_mock.css">
+<style>
+  dl { display: grid; grid-template-columns: auto 1fr; gap: 4px 16px; font-size: 14px; margin: 0 0 14px; }
+  dt { color: var(--muted-foreground); }
+  label { font-size: 14px; font-weight: 500; display: block; margin-bottom: 4px; }
+  .input { border: 1px solid var(--input); border-radius: 6px; padding: 7px 10px; font-size: 14px; margin-bottom: 12px; }
+  .manage { max-width: 520px; }
+  .manage footer { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 8px; }
+</style>
+</head>
+<body>
+<div class="bar">
+  <b>N21 · Accounts: Manage account dialog</b>
+  <button data-w="w390">390px</button><button data-w="w1280" aria-pressed="true">1280px</button>
+</div>
+<p class="note">Now, “Reset password” and “Deactivate” act at once. Proposed: each opens a confirmation (the house AlertDialog) that names what will happen. Click them below. “Reactivate” and “Save changes” stay one click: they lose nothing.</p>
+
+<div class="frame w1280" id="frame">
+  <nav class="rail"><div>Overview</div><div>Flags</div><div class="on">Accounts</div><div>Activity</div></nav>
+  <main>
+    <header class="page"><h1>Accounts</h1></header>
+    <div class="body">
+      <div class="dialog manage" role="dialog" aria-labelledby="m-title">
+        <h2 id="m-title">Amina Bello</h2>
+        <dl><dt>Role</dt><dd style="margin:0">Surveillance officer</dd><dt>Posted to</dt><dd style="margin:0">Zaria LGA, Kaduna</dd><dt>Email</dt><dd style="margin:0">officer.zaria@example.org</dd><dt>Status</dt><dd style="margin:0">Active</dd></dl>
+        <label>Name</label><div class="input">Amina Bello</div>
+        <label>Phone (optional)</label><div class="input">+234…</div>
+        <footer>
+          <button class="btn">Cancel</button>
+          <button class="btn changed" data-open="reset">Reset password</button>
+          <button class="btn destructive changed" data-open="deact">Deactivate</button>
+          <button class="btn primary">Save changes</button>
+        </footer>
+      </div>
+    </div>
+  </main>
+</div>
+
+<div class="scrim" id="reset" role="alertdialog" aria-modal="true" aria-labelledby="r-t" aria-describedby="r-d">
+  <div class="dialog">
+    <h2 id="r-t">Reset Amina Bello's password?</h2>
+    <p id="r-d">Their current password stops working, and they are signed out on every device. You get a temporary password to give them.</p>
+    <footer><button class="btn" data-close>Cancel</button><button class="btn primary" data-close>Reset password</button></footer>
+  </div>
+</div>
+<div class="scrim" id="deact" role="alertdialog" aria-modal="true" aria-labelledby="d-t" aria-describedby="d-d">
+  <div class="dialog">
+    <h2 id="d-t">Deactivate Amina Bello?</h2>
+    <p id="d-d">They are signed out now and cannot sign in until the account is reactivated. Their history stays in the audit trail.</p>
+    <footer><button class="btn" data-close>Cancel</button><button class="btn destructive" data-close>Deactivate</button></footer>
+  </div>
+</div>
+<script>
+  const q = (s) => document.querySelectorAll(s);
+  q("[data-open]").forEach((b) => (b.onclick = () => { const d = document.getElementById(b.dataset.open); d.classList.add("open"); d.querySelector("button").focus(); }));
+  q("[data-close]").forEach((b) => (b.onclick = () => b.closest(".scrim").classList.remove("open")));
+  document.addEventListener("keydown", (e) => { if (e.key === "Escape") q(".scrim").forEach((s) => s.classList.remove("open")); });
+  q("[data-w]").forEach((b) => (b.onclick = () => {
+    q("[data-w]").forEach((x) => x.setAttribute("aria-pressed", x === b));
+    document.getElementById("frame").className = "frame " + b.dataset.w;
+  }));
+</script>
+</body>
+</html>
