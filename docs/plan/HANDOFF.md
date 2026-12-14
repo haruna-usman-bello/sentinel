@@ -1,43 +1,34 @@
-# Handoff: Fix Plan v1.0 build
+# Handoff: Fix Plan v1.3
 
-Updated 2026-12-13, after F3.
+Updated 2026-12-14. The build is finished.
 
 ## Where things stand
-- Branch `fix/plan-v1`. The plan is BUILDING v1.0 ([BUILD-PLAN.md](BUILD-PLAN.md)).
-- Done and committed: F1 (seed guard, `lib/db-guard.ts`), F2 (DB tests run on `sentinel_test` via `lib/test/global-setup.ts`), and F3 (auth route removed; lockout race closed with a per-address advisory lock; phone and password changes share the lockout).
-- Next: F4 (accountScope for the state role), then F5 to F22 in order.
+- Branch `fix/plan-v1` is pushed. PR #1 (https://github.com/haruna-usman-bello/sentinel/pull/1) is open, not merged and not deployed. Merge and deploy are the owner's call.
+- [BUILD-PLAN.md](BUILD-PLAN.md) reads `Status: DONE v1.3 — 2026-12-13`. All 22 items F1–F22 are ticked, and the audit passed against v1.3.
+- Three change requests were approved: CR1 (v1.1), CR2 (v1.2) and CR3 (v1.3). See [CHANGE-REQUESTS.md](CHANGE-REQUESTS.md).
+- The finish-stage code review reopened F1, F6, F16 and F17. Each was rebuilt and re-audited. F16 was rebuilt twice.
+- Final check:
+  - typecheck and lint are clean;
+  - `npm test` passes 220/220;
+  - `npm run test:db` passes 119/119;
+  - gitleaks found no leaks;
+  - pre-release gave GO.
+- Product value, before and after: value 12/20, come-back 13/20.
 
-## How each item is run
-- One builder per item. Then reviewer, security-checker and tester in parallel. Fixes go back to the same builder. The conductor ticks and commits `F#: <item>`.
-- Logs go to the session scratchpad, in `build/F#.log`.
-- DB tests now run on `sentinel_test` and never touch the developer database. Run one test command at a time.
-- Ideas raised during the build go to [IDEAS-LATER.md](IDEAS-LATER.md), for example the `pg` devDependency.
+## Before deploying
+- Confirm `CRON_SECRET` is set on production. The ingest route stays closed without it.
+- Confirm the DHIS2 and alert URLs use https. Plain http is refused for remote hosts.
 
-## Update 2026-12-13, 06:30
-- F4, F5 and F6 are committed.
-- F7's code is in the working tree, uncommitted: Zod on facility import and preview, account IDs, notification IDs, updateAccountAction and the dev sign-in. Its 9 new tests failed before the change.
-- F7 is not proven yet. The machine load average reached 200 to 310, from other sessions, not this build, and the test-database seed timed out (P2028).
-- Next step: once the load is under 20, run `npx vitest run --config vitest.db.config.mts lib/actions/accounts.db.test.ts lib/actions/facilities.db.test.ts lib/actions/notifications.db.test.ts`, then `npm test`. Then the F7 tester, then tick and commit.
+## Not seen live
+These rest on unit and DB tests only:
+- a month with no reports, or with reports owed but none arrived;
+- a state whose only flag is a confirmed outbreak;
+- the confirm path of Reset password and Deactivate.
 
-## Update 2026-12-13, about 08:00
-- F7 is committed (b6a2e3c). F8 (security headers) is being built.
-- The load stayed at 70 to 170 from other sessions. Tests still passed at about 70, so treat a seed timeout (P2028) as load and re-run once.
-
-## Update 2026-12-13, 09:45
-- F1 to F8 are committed (last: cebb18e F8).
-- F9 (small hardening: cron secret, month range, env Zod with https, CSV cells) is being built, uncommitted.
-- To resume in a fresh session: read this file and BUILD-PLAN.md, check `git status`, and finish F9's checks if its files are in the working tree. Otherwise rebuild F9 from its Fix approach. Then continue with F10.
-
-## Update 2026-12-13, after F11
-- F1 to F11 are committed (last: 809b2ca F11).
-- Next: F12 (the ingest reporting query filters to linked diseases), then F13. Both touch lib/dhis2/ingest.ts and ingest.db.test.ts, so build them one after the other.
-- IDEAS-LATER now holds 5 rows, all raised by checks during the build.
-
-## Update 2026-12-13, after F14
-- F1 to F14 are committed (last: 9e0136d F14). Everything left changes screens or code: F15 to F20 are screen items built to the approved mockups in docs/plan/mockups/, then F21 (dead code) and F22 (full check and walk).
-- Screen items need a browser check at 390px and 1280px. Start `npm run dev` on port 3000 (dap-cms sometimes holds 3001; leave it alone) and stop the server after each item.
-
-## Notes for later items
-- F5 changes the counting window in `signInLockout` (lib/sign-in-throttle.ts). It now runs inside `startPasswordAttempt` under the advisory lock, and its signature takes a transaction client.
-- Plan line "F1's guard is what lets F2 run `migrate reset` safely" (What later items need) is stale. F2 uses `migrate deploy` plus `db seed`, as its own Fix approach says.
-- Port 3001 belongs to dap-cms. Sentinel's dev server uses 3000, and the builder stops it after each browser check.
+## Open
+- [IDEAS-LATER.md](IDEAS-LATER.md) holds 18 rows for the next plan-fix.
+- Three retro proposals wait on the owner's yes. Lessons are in `~/.claude/playbook/lessons.md`.
+  - A: /play runs `code-review` before the plan-auditor.
+  - B: the reviewer agent checks who writes the rows a query reads, and what an old parser accepted.
+  - C: /play waits on helpers in one foreground loop.
+- Untracked and never to be committed: `docs/figures/`, `docs/report/`, and `.vscode/` (created by the editor).
